@@ -2,7 +2,7 @@
 
 **正文实测至少300秒，无完整短集例外；“做视频”默认只交核验过的可编辑剪映草稿＋完整素材；明确要求MP4时才渲染。** 片尾、重复、慢放或跨声音拼接都不能计入门槛。
 
-先用 `runtime_doctor.py` 记录能运行的解释器/工具（见[运行环境](server-runtime.md)）。用 [`flow.py start --track-id 声音ID`](rpc-audio-source.md)获取该条原声、文稿及可用的专辑封面，`source_preflight.json` 记录实际音频路径、实测时长及待核内容。仅有本地音频/文稿时可直接走下面入口。只处理获准的声音；不能因为第一条短就擅自改选。若用户已给一组候选，一次把全部结果列清楚。
+先用 `runtime_doctor.py` 记录能运行的解释器/工具（见[运行环境](server-runtime.md)）。用 [`flow.py start --track-id 声音ID`](rpc-audio-source.md)获取该条原声、文稿、专辑 ID、专辑名称及可用的专辑封面。`source_preflight.json` 记录实际音频路径、实测时长及待核内容。仅有本地音频/文稿时可直接走下面入口。只处理获准的声音；不能因为第一条短就擅自改选。若用户已给一组候选，一次把全部结果列清楚。
 
 1. 先读文稿和片头/实际结尾，确认是否只有宣传前言、是否兑现本段结论。时长能测量，完整性需要执行者给出文字依据。未审时留空，报告将标为待核。目录名、标题和接口报告的时长仅供参考。
 2. 在可写目录写候选清单。顶层 `candidates` 为数组，每项含 `track_id`、`source_audio`、`content:{is_complete,is_intro_only,complete_reason}`；这里不需要完整选段方案、ASR密钥、画风或生图权限。运行 `python scripts/flow.py preflight --input /batch/candidates.json`；看相邻的 `.preflight.json`。向用户一次说明来源、实测时长、正文是否完整、阻塞原因和预计交付。不因缺项重复换声音。

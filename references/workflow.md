@@ -84,7 +84,7 @@ clips和content.evidence/return_hook用源音频秒，可用HH:MM:SS小数格式
 
 完整单集使用`selection_mode: "full_track"`，可省略clips；由脚本实测整条音频并保留原字节。没有真实回站钩子时省略return_hook，写content.return_hook_omission_reason。完整性、非前言、300秒及真实价值证据仍必需。选段的跨声音钩子还须提供同专辑身份、已核对的source_audio与来源文稿（source_document或已缓存文本）；程序能核区间和原句，执行者仍须复听该位置。详见[入口](entry-and-delivery.md)。
 
-`album_id` 放在 selection 顶层。`config.shared_root` 使用稳定的持久目录，每条 `source_audio` 填实际下载或已核验的本地原声路径。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
+将声音 RPC 或下载结果中的 `album_id` 写在 selection 顶层。`config.shared_root` 使用稳定的持久目录，每条 `source_audio` 填实际下载或已核验的本地原声路径。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
 
 ```bash
 python scripts/flow.py select --input /batch/selection.json --manifest /batch/batch.json
@@ -114,7 +114,7 @@ storyboard.shots的start/end使用**最终音频秒**，从0连续覆盖全音�
 
 上例只是单镜结构，不是完整360秒分镜。必须补齐所有真实镜头到最终音频末尾。
 
-copy.json包含album_name、可选album_core_label、episode_title、cover_title_lines、title_line1、title_line2。先读本job的cover_design_reference.json（若有），沿用同专辑标题语气与封面构图逻辑；首次封面另写cover_design.json以便核对后入共享档案。完整标题episode_title与cover_title_lines拼接必须逐字相同；封面可一行或两行，不因上方核心人物字样而省略完整标题。正文标题按layout-profile.json指定字体实测宽度，允许自然问号，过长精简文案而不减字号；详见branding-layout.md。旧任务已有cta/notice字段允许保留但完全忽略，不要求补写、不审核这些未显示字段，也不生成末尾钩子或AI提示文字。
+`copy.json` 包含 `episode_title`、`cover_title_lines`、`title_line1`、`title_line2` 和可选的 `album_core_label`。专辑名沿用本任务的 `album_name`，来源为声音 RPC 的 `albumTitle`。先读本job的cover_design_reference.json（若有），沿用同专辑标题语气与封面构图逻辑；首次封面另写cover_design.json以便核对后入共享档案。完整标题episode_title与cover_title_lines拼接必须逐字相同；封面可一行或两行，不因上方核心人物字样而省略完整标题。正文标题按layout-profile.json指定字体实测宽度，允许自然问号，过长精简文案而不减字号；详见branding-layout.md。旧任务已有cta/notice字段允许保留但完全忽略，不要求补写、不审核这些未显示字段，也不生成末尾钩子或AI提示文字。
 
 0～1秒仅封面及品牌PNG，没有独立文字。所有正文文字、小专辑封面及贴纸从1秒开始；音频从0播放。字幕保留发布 CSV 中经核对的句级或词级边界，只在交接展示层隐藏首秒：首秒内结束的cue不显示，跨1秒的cue从1秒显示到原end，后续cue原样，不加全局1秒偏移。
 
@@ -131,6 +131,6 @@ image_manifest含quality=low、独立cover_portrait（原生1024×1536，全宽�
 
 纯色包框、每集标题检查与示例字段详见[专辑视觉资产](album-visuals.md)。cover_title_lines示例：["武则天的父亲请袁天罡看相，","他为啥不敢去？"]，episode_title为同一内容的完整单行；这是布局示例，不是当前专辑默认标题。
 
-原声和专辑封面按每条声音 ID [查询并下载](rpc-audio-source.md)。如使用总表补充专辑名或文稿，保留 `master_catalog` 行快照。已有专辑视觉参考用 `album_visuals` 保留。[总表字段与用法](master-catalog.md)
+原声、专辑名称和封面按每条声音 ID [获取](rpc-audio-source.md)。如显式用总表补充已有文稿，保留 `master_catalog` 行快照。已有专辑视觉参考用 `album_visuals` 保留。[总表字段与用法](master-catalog.md)
 
 纯图片路线的 10 分钟正文按 80～100 张图、约 7 秒一镜规划，其他时长同比例。草稿名为“专辑名_声音ID_视频标题”。

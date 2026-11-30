@@ -86,12 +86,25 @@ def import_dictionary(cfg: dict, source: Path):
     return path
 
 
-def fetch(job: Path, cfg: dict) -> str:
+def bind_album_name(job: Path, cfg: dict, info: dict) -> None:
+    """Use the verified RPC name for both project identity and on-screen metadata."""
+    title = info.get('album_name')
+    if title and str(info.get('album_id')) == str(cfg['album_id']):
+        if cfg.get('album_name') != title or cfg.get('album_name_source') != 'mosn':
+            cfg.update(album_name=title, album_name_source='mosn')
+            atomic_json(job / 'config.json', cfg)
+    if cfg.get('album_name_source') == 'mosn' and cfg.get('album_name'):
+        copy = read_json(job / 'copy.json', {})
+        if copy.get('album_name') != cfg['album_name']:
+            atomic_json(job / 'copy.json', {**copy, 'album_name': cfg['album_name']})
+
+
+def fetch(job: Path, cfg: dict, *, track_info: dict | None = None) -> str:
     """Prefer supplied text; cache each remote track with a TTL and content hash."""
     track=read_json(job/'cut_plan.json',{}).get('track_id') or cfg.get('requested_track_id')
     if track:
         import album_cover
-        album_cover.bind(job, cfg, track)
+        album_cover.bind(job, cfg, track, info=track_info)
     if (cfg.get('user_transcript_path') or cfg.get('ai_doc_path')) and track:
         if cfg.get('user_transcript_path'):
             text = document_context.supplied_reference(job,cfg)['supplied_transcript']

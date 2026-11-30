@@ -266,7 +266,7 @@ def create_selection(selection, destination):
             if row['album_id'] != album:
                 raise ValueError('选中声音所属专辑与本批不符：'+track)
             individual.update(master_catalog={'path':str(catalog), 'track_id':track,
-                'row_sha256':digest(row),'selected_row':row}, requested_track_id=track, album_name=row['album_name'])
+                'row_sha256':digest(row),'selected_row':row}, requested_track_id=track)
         if item.get('user_transcript_path'):
             doc=(Path(selection).resolve().parent/Path(item['user_transcript_path']).expanduser()).resolve()
             if not doc.is_file():
@@ -457,38 +457,28 @@ def main():
             settings = read_json(a.config) if a.config else {}
             if not isinstance(settings, dict) or 'album_id' in settings or 'requested_track_id' in settings:
                 raise ValueError('平台 config 须为对象，声音和专辑 ID 由命令行指定')
+            if a.catalog and not a.track_id:
+                raise ValueError('总表入口需要 --track-id')
+            track = {}
             if a.track_id:
+                from download_audio import resolve_track_info
                 from mosn_album_track import normalize_track_id
                 a.track_id = str(normalize_track_id(a.track_id))
-                if not a.catalog:
-                    import master_catalog
-                    candidate = Path(settings.get('shared_root') or config.SHARED_ROOT).expanduser() / 'master-catalog.json'
-                    if candidate.is_file() and master_catalog.lookup(candidate, a.track_id, required=False):
-                        a.catalog = candidate
-            if a.catalog:
-                if not a.track_id:
-                    raise ValueError('总表入口需要 --track-id')
-                import master_catalog
-                row = master_catalog.lookup(a.catalog, a.track_id)
-                if a.album_id and a.album_id != row['album_id']:
-                    raise ValueError('专辑 ID 与总表选中行不一致')
-                a.album_id = row['album_id']
-            elif a.track_id and not a.album_id:
-                from download_audio import cached_track_info
-                from mosn_album_track import query_base_track_info
-                track = cached_track_info(a.track_id, settings)
-                if not track:
-                    endpoint = {'mosn_base_url': settings.get('mosn_base_url') or config.MOSN_BASE_URL}
-                    track = query_base_track_info(a.track_id, endpoint)
+                track = resolve_track_info(a.track_id, {**settings, 'album_id': a.album_id})
                 a.album_id = track['album_id']
             if not a.album_id:
                 raise ValueError('需要 --track-id 或 --album-id')
             job_id = f'{a.album_id}-{a.track_id}-analysis' if a.track_id else f'{a.album_id}-analysis'
             job = run.create_job(a.album_id, None, job_id=job_id, track_id=a.track_id)
+            cfg = {**run.load_job_cfg(job), **settings}
             if settings:
-                atomic_json(job / 'config.json', {**run.load_job_cfg(job), **settings})
+                atomic_json(job / 'config.json', cfg)
             if a.catalog:
-                master_catalog.configure(job, run.load_job_cfg(job), a.catalog, a.track_id)
+                import master_catalog
+                cfg = master_catalog.configure(job, cfg, a.catalog, a.track_id)
+            if track:
+                import shared_album
+                shared_album.bind_album_name(job, cfg, track)
             jobs = [job]
             log = job/'flow.log'
         elif a.cmd in {'select','batch'}:

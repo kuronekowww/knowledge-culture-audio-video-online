@@ -39,6 +39,6 @@ config 可配置 `mosn_base_url`、`shared_root`、`asset_allowed_hosts`、`uplo
 
 组装版本由runtime_profile.json决定；本地版自动发现/复用capcut-mate与其虚拟环境，线上版读取配置远程地址。本地启动只监听127.0.0.1，结束后关闭本次启动的服务，不停止用户原有服务。配置与命令见[draft-assembly.md](draft-assembly.md)。
 
-可选总表支持 CSV、TSV 和简单值 XLSX，用于补充专辑名和文稿。索引默认保存在 `KNOWLEDGE_SHARED_DIR/master-catalog.json`。详见[总表字段与用法](master-catalog.md)。
+可选总表支持 CSV、TSV 和简单值 XLSX，用于显式绑定已有文稿。索引默认保存在 `KNOWLEDGE_SHARED_DIR/master-catalog.json`。详见[总表字段与用法](master-catalog.md)。
 
 网页预检也执行Chrome/Chromium的版本命令，并在所选运行目录实际解析浏览器控制依赖；首次可以指定 `--browser /实际可执行文件`。合格路径写入共享记录。建议将固定的网页运行库放在共享目录，勿将某一集的工程或临时缓存当作永久安装。

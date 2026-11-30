@@ -133,7 +133,7 @@ def configure(job,cfg,path,track_id):
     if cfg.get('album_id') and str(cfg['album_id'])!=row['album_id']:raise ValueError('不可把已存在job绑定到另一个专辑')
     plan=read_json(job/'cut_plan.json',{})
     if plan.get('track_id') and str(plan['track_id'])!=row['track_id']:raise ValueError('不可替换已有选段的声音ID')
-    value={**cfg,'album_id':row['album_id'],'album_name':row['album_name'],'requested_track_id':row['track_id'],
+    value={**cfg,'album_id':row['album_id'],'requested_track_id':row['track_id'],
            'master_catalog':{'path':str(Path(path).resolve()),'track_id':row['track_id'],'row_sha256':digest(row),'selected_row':row}}
     atomic_json(job/'config.json',value);return value
 

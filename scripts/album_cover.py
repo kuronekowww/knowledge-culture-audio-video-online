@@ -97,11 +97,11 @@ def fetch(track_id: str, cfg: dict, *, info: dict | None = None, refresh: bool =
     return {'album_cover_status': 'failed', 'album_cover_error': error}
 
 
-def bind(job: Path, cfg: dict, track_id: str) -> None:
+def bind(job: Path, cfg: dict, track_id: str, *, info: dict | None = None) -> None:
     visuals = cfg.get('album_visuals', {})
     if visuals.get('reference_image') or visuals.get('reference_mode') == 'style_only':
         return
-    result = fetch(track_id, cfg)
+    result = fetch(track_id, cfg, info=info)
     atomic_json(job / 'album_cover.json', {'track_id': str(track_id), 'album_id': str(cfg['album_id']), **result})
     if result['album_cover_status'] == 'available':
         cfg['album_visuals'] = {**visuals, 'reference_mode': 'user_image',

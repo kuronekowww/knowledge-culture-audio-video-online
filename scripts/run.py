@@ -61,21 +61,37 @@ def fail(stage: str, msg: str) -> int:
 # --------------------------------------------------------------------------- #
 
 def stage_fetch(job: Path, cfg: dict) -> str:
-    # Candidate analysis records actual media duration before editorial work.
-    track_id = cfg.get('requested_track_id')
-    if track_id:
-        import content_selection
-        import entry_preflight
-        from delivery import requested
+    from download_audio import resolve_track_info
+
+    plan = read_json(job / 'cut_plan.json', {})
+    requested_track = cfg.get('requested_track_id')
+    track_id = plan.get('track_id') or requested_track
+    result = {}
+    if requested_track:
         error = stage_download_audio(job, cfg)
         if error:
             return '入口' + error
         result = read_json(job / 'download_result.json')
+
+    info = result
+    if track_id and 'album_name' not in info and cfg.get('album_name_source') != 'mosn':
+        try:
+            info = resolve_track_info(track_id, cfg)
+        except (OSError, ValueError, RuntimeError):
+            # An existing job with local source media can still continue offline.
+            info = {}
+    if track_id:
+        shared_album.bind_album_name(job, cfg, info)
+
+    if result:
+        import content_selection
+        import entry_preflight
+        from delivery import requested
         path = production_checks.path_at(job, result['path'])
         length = result.get('actual_seconds') or entry_preflight.probe(path)
-        plan = read_json(job / 'cut_plan.json', {})
-        report = {'track_id': result['track_id'], 'source_audio': str(path),
-                  'source_sha256': result['sha256'], 'actual_seconds': length,
+        report = {'track_id': result['track_id'], 'album_id': str(cfg['album_id']),
+                  'album_name': cfg.get('album_name'), 'album_name_source': cfg.get('album_name_source'),
+                  'source_audio': str(path), 'source_sha256': result['sha256'], 'actual_seconds': length,
                   **content_selection.speed_options(length, content_selection.speed(plan, cfg)),
                   'speed_scope': 'whole_source', 'duration_ok': length >= content_selection.minimum(),
                   'content_review': 'agent_required', 'delivery': requested(cfg)}
@@ -86,7 +102,8 @@ def stage_fetch(job: Path, cfg: dict) -> str:
         if not report['duration_ok']:
             return f'入口预检：声音{result["track_id"]}真实时长{length:.3f}秒，不足300秒。'
 
-    return shared_album.fetch(job, cfg)
+    cover_info = info if 'track_play_path' in info else None
+    return shared_album.fetch(job, cfg, track_info=cover_info)
 
 
 def _csv_has_transcript(job: Path) -> bool:

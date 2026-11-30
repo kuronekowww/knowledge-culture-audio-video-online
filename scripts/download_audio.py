@@ -97,6 +97,37 @@ def cached_track_info(track_id: str, cfg: dict) -> dict:
     return cached[0] if cached else {}
 
 
+def _track_info(track_id: str, endpoint: dict, expected_album: str,
+                receipt: Path, saved: dict | None = None) -> dict:
+    if saved and 'album_name' in saved:
+        return saved
+    try:
+        info = mosn.query_base_track_info(track_id, endpoint)
+    except (RuntimeError, ValueError):
+        if saved:
+            return saved
+        raise
+    album_id = expected_album or (saved['album_id'] if saved else '')
+    if album_id and info['album_id'] != album_id:
+        raise ValueError(f'声音 {track_id} 的 RPC 专辑为 {info["album_id"]}，与指定专辑 {album_id} 不符')
+    if saved:
+        saved['album_name'] = info.get('album_name')
+        atomic_json(receipt, saved)
+    return info
+
+
+def resolve_track_info(track_id: str, cfg: dict) -> dict:
+    """Resolve track identity and album title, upgrading old verified audio receipts."""
+    track_id = str(mosn.normalize_track_id(track_id))
+    key, endpoint = _cache_key(track_id, cfg)
+    entry = _cache_entry(key, cfg)
+    expected_album = str(cfg.get('album_id') or '')
+    with file_lock(entry / 'download.lock'):
+        cached = _cached_audio(entry, track_id, expected_album)
+        saved = cached[0] if cached else None
+        return _track_info(track_id, endpoint, expected_album, entry / 'audio.json', saved)
+
+
 def download_track(track_id: str, output_dir: Path, overwrite: bool = False,
                    *, cfg: dict | None = None, cache_dir: Path | None = None) -> dict:
     settings = cfg or {}
@@ -107,23 +138,26 @@ def download_track(track_id: str, output_dir: Path, overwrite: bool = False,
     info = None
     with file_lock(entry / 'download.lock'):
         cached = None if overwrite else _cached_audio(entry, track_id, expected_album)
+        receipt = entry / 'audio.json'
         if cached:
             saved, source = cached
+            if 'album_name' not in saved:
+                info = _track_info(track_id, endpoint, expected_album, receipt, saved)
         else:
-            info = mosn.query_base_track_info(track_id, endpoint)
-            if expected_album and info['album_id'] != expected_album:
-                raise ValueError(f'声音 {track_id} 的 RPC 专辑为 {info["album_id"]}，与指定专辑 {expected_album} 不符')
+            info = _track_info(track_id, endpoint, expected_album, receipt)
             source, actual_seconds = _fetch_media(info, entry)
             saved = {k: info[k] for k in ('track_id', 'album_id', 'track_name', 'duration', 'audio_path_field')}
             if 'is_trailer' in info:
                 saved['is_trailer'] = info['is_trailer']
-            saved.update(source='mosn', filename=source.name, sha256=file_hash(source),
+            saved.update(album_name=info.get('album_name'), source='mosn',
+                         filename=source.name, sha256=file_hash(source),
                          actual_seconds=actual_seconds, source_key=key)
-            atomic_json(entry / 'audio.json', saved)
+            atomic_json(receipt, saved)
         target = output_dir / safe_name(saved['track_name'], track_id, source.suffix)
         atomic_copy(source, target)
     cover_cfg = {**settings, 'album_id': saved['album_id']}
-    cover = album_cover.fetch(track_id, cover_cfg, info=info, refresh=overwrite)
+    cover_info = info if info and 'track_play_path' in info else None
+    cover = album_cover.fetch(track_id, cover_cfg, info=cover_info, refresh=overwrite)
     return {**saved, **cover, 'path': str(target.resolve()), 'status': 'skipped' if cached else 'downloaded'}
 
 

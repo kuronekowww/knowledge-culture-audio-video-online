@@ -6,7 +6,7 @@
 
 > 面向第一次听本集的观众。从本镜覆盖的原声里找一个信息点，写一个画面里能直接看见的动作、物件或空间关系。指出哪些人物实际在场。历史事件只采用文稿支持的事实，信息不足时用中性的器物或情境示意。不要把心理推断、统计结果或虚构引文画作证据。相邻镜头须增加信息。输出结构化分镜，不逐镜重复全片画风、尺寸、排除项或标题。
 
-- 在 copy.json 补 album_name，按需加 album_core_label；无专辑封面时补 album_accent_hex。保留已确认的四项标题。
+- 专辑名称沿用本任务取到的 `album_name`。可在 `copy.json` 按需加 `album_core_label`，无专辑封面时补 `album_accent_hex`。保留已确认的四项标题。
 - visual_bible.json 的 cover_scene 写能代表本集且符合专辑定位的封面主体与情境。setting 或 era_region 写真实场景背景；characters 是主体代号到稳定外观的字典。非人物题材可省略 characters。网页插图用 style_prompt 记录已定画风的色彩、光线和材质。
 - storyboard.json 的 shots 每条写 id、start、end（最终音频秒）、source_unit_ids、beat（或 information_point）及 description。按需加 subjects（引用 characters 的代号）和 composition。分镜的描述不需要逐字复述原声。引用真实存在、与本镜时段有交集的词级 ID。可沿用已核对预案，一次完成正式分镜。
 - 例如原声讲解“先记下冲动消费，再看是否还需要”，画面可写“人在超市把手中的耳机放回货架，用铅笔在空白便签上画一道记号”，构图写“侧面中景，手、便签和货架均在画面中”。原声未提供统计时，不画节省金额或百分比。这只是写法示例，正式镜头使用当集证据。
