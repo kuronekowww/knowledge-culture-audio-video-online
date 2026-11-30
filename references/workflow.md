@@ -84,7 +84,9 @@ clips和content.evidence/return_hook用源音频秒，可用HH:MM:SS小数格式
 
 完整单集使用`selection_mode: "full_track"`，可省略clips；由脚本实测整条音频并保留原字节。没有真实回站钩子时省略return_hook，写content.return_hook_omission_reason。完整性、非前言、300秒及真实价值证据仍必需。选段的跨声音钩子还须提供同专辑身份、已核对的source_audio与来源文稿（source_document或已缓存文本）；程序能核区间和原句，执行者仍须复听该位置。详见[入口](entry-and-delivery.md)。
 
-将声音 RPC 或下载结果中的 `album_id` 写在 selection 顶层。`config.shared_root` 使用稳定的持久目录，每条 `source_audio` 填实际下载或已核验的本地原声路径。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
+将声音 RPC 或下载结果中的 `album_id` 写在 selection 顶层。 新视频选段默认 `subtitle_source=realtime`，需要直接做整轨原声识别时可设 `config.subtitle_source` 为 `asr`。`config.shared_root` 使用稳定的持久目录，每条 `source_audio` 填实际下载或已核验的本地原声路径。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
+
+需要人工语义细分长段时，将 `caption_split_plan.json` 保存到任务目录。用当前带时码文稿的 `blocks_hash` 填 `document_sha256`，在 `blocks` 按父段 ID 写连续短句，如 `{"D0001":["原句前半","原句后半"]}`。拼回后须与该父段文字及次序一致，内部时码仍标为推断。
 
 ```bash
 python scripts/flow.py select --input /batch/selection.json --manifest /batch/batch.json

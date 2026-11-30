@@ -25,7 +25,7 @@ python3 "技能目录/scripts/runtime_doctor.py" --install-missing
 
 首次配置业务凭据时把 `.env.example` 复制为 `.env`（保留已有文件），仅填写所需字段或用进程环境变量。按声音 ID 获取原声和专辑封面需能访问 MOSN，下载封面需能访问返回地址。发行包不含 `.env`。维护者运行 `python3 scripts/package_team.py --output /发行目录/团队版.zip --version 本次版本号`，会刷新文件清单并核对包内每项字节。
 
-按路线配置 `DASHSCOPE_API_KEY`（百炼）和 `GPT_IMAGE_2_TOKEN`（生图），ASR 配置见[百炼识别](bailian-asr.md)。`XIMALAYA_XQL_SIGNATURE` 仅供手动运行历史清单工具时使用。服务地址取当前部署配置，凭据只检查是否存在。
+云端识别使用 `DASHSCOPE_API_KEY`，生图使用 `GPT_IMAGE_2_TOKEN`。新视频优先复用带时码 AI 文稿，需要补识别时按百炼模型顺序执行，可继续用 `local_asr` 或既有 Whisper／FunASR 模型配置。[字幕来源](subtitle-review.md) · [百炼识别](bailian-asr.md)。`XIMALAYA_XQL_SIGNATURE` 仅供手动运行历史清单工具时使用。服务地址取当前部署配置，凭据只检查是否存在。
 
 config 可配置 `mosn_base_url`、`shared_root`、`asset_allowed_hosts`、`upload_command`、`asr` 和 `subtitle_review_command`。旧任务可继续读取 `csv` 的声音 ID 与文稿。新原声按[声音 RPC](rpc-audio-source.md)获取，已有本地原声可通过 `cut_plan.source_audio` 指定。使用持久的 `shared_root` 供同一用户同专辑跨任务复用画风与缓存。
 

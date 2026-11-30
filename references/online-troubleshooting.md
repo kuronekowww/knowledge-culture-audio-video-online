@@ -24,6 +24,8 @@
 
 ## 字幕反复失败
 
+检查 `caption_source_report.json` 的来源与时间边界。遇到配额用尽、模型不可用等明确错误时，检查[四个云端模型](bailian-asr.md)的尝试记录和本地回退。提交结果未知或轮询超时要先查原任务。
+
 优先基于当前subtitle_review_request的candidate_id提交accept/patches，保持实际完整语义审阅；不将“全accept”当自动通过。覆盖/顺序/未知unit_ids错误会写subtitle_coverage_diagnostic.json，包括缺漏、重复、未知ID和第一处不符。仅修对应候选，再apply；不反复重写数千unit_ids或使用过期C编号。识别纠错仍必须reason和证据，不放松全量覆盖、语义、时码及内容检查。
 
 直接运行命令并检查exit_code；需要短日志时先重定向到文件再读取，或启用pipefail。不能因最后一个tail成功就当审核通过。视觉审核目标目录由review-request提前创建，记录只在实际查看后写入。

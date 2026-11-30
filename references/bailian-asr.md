@@ -1,9 +1,20 @@
 # 百炼接口与知识文化模式
 
-需要语音识别时，默认使用百炼 paraformer-v2，热词默认关闭。短句文稿可通过抽样校准复用，补对齐与整轨回退条件见[字幕来源](subtitle-review.md)。字幕一律full核对，按[字幕契约](subtitle-review.md)处理术语、人名、数字、年代和引文；不能沿用原小说版keywords_only。ASR任务提交、轮询、下载与来源凭据由脚本负责，超时保留原任务，不重发未知收费请求。
+## 云端原声识别顺序
 
-凭据从DASHSCOPE_API_KEY环境变量或技能根目录.env读取，已有环境变量优先；只报告是否存在，不输出明文。configure_bailian.py用于迁移任务识别设置，不写密钥或环境文件；密钥不放进交接或发布包。asr.backend=bailian_paraformer；默认model=paraformer-v2，hotwords默认关闭，开启前由bailian_hotwords校验并确认实际支持。
+新视频的文稿缺失或时码不可靠时，按以下顺序选择百炼模型。设 `subtitle_source=asr` 可跳过文稿，直接按同一顺序识别。当前模型明确不可用时才试下一项。显式 `asr` 路线可通过 `asr.model` 固定使用其中一个模型。
 
-配置asr.timeout_seconds默认600、有效1～900；http_timeout_seconds有效1～120。适用于长选段的轮询等待，超时恢复同一任务。音频上传受实际服务策略限制，以真实错误报告，不压短知识单元蒙混。ASR返回由units_from_asr规范成词级unit，保留原始结果和音频/模型/参数哈希；没有可靠词级边界不得按字数估算时码。
+1. `paraformer-v2`
+2. `paraformer-8k-v2`
+3. `paraformer-realtime-v2`
+4. `paraformer-realtime-8k-v2`
+
+录音文件模型和实时模型使用各自的请求协议，记录实际成功的模型和每次失败的原因。请求已提交但结果未知时查原任务。轮询超时后继续该任务，避免重复付费。热词默认关闭，开启前使用 `bailian_hotwords` 校验实际模型是否支持。
+
+新建视频选段的默认来源为 `subtitle_source=realtime`，优先使用本条原声的[带时间轴 AI 文稿](subtitle-review.md)。文稿不可用时进入上面的云端顺序，四个模型都明确无法完成时使用可用的本地识别。全篇字幕用 full 模式核对术语、人名、数字、年代和引文。
+
+凭据使用 `DASHSCOPE_API_KEY` 环境变量或技能根目录的 `.env`，进程环境优先。只报告是否存在。旧任务可用 `configure_bailian.py` 迁移识别配置，密钥留在运行环境。
+
+录音文件请求可用 `asr.timeout_seconds` 配置轮询等待时间，默认 600 秒，允许 1–900 秒。`http_timeout_seconds` 允许 1–120 秒。音频上传受实际服务策略限制，失败时保留实际原因。识别结果保留实际提供的时间边界，以及音频、模型和参数的来源信息。
 
 知识内容纠错见subtitle-review.md。热词用于改善识别，不替代原声、原文或术语核对；模型/词典参数变化会使相关ASR与字幕版本失效。

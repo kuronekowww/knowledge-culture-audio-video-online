@@ -10,8 +10,8 @@ REPORT = 'caption_source_report.json'
 
 def mode(cfg):
     choice = cfg.get('subtitle_source', 'auto')
-    if choice not in ('auto', 'asr'):
-        raise ValueError('subtitle_source 只支持 auto 或 asr')
+    if choice not in ('auto', 'asr', 'realtime'):
+        raise ValueError('subtitle_source 只支持 realtime、auto 或 asr')
     return choice
 
 
@@ -52,12 +52,16 @@ def recipe(job, cfg, document):
 
 def current_report(job, cfg, meta):
     import document_context
-    if mode(cfg) != 'auto':
-        raise ValueError('当前要求全音轨 ASR，不能复用句级时码')
+    import realtime_subtitles
+    source = meta.get('source_kind')
+    if ((source == realtime_subtitles.SOURCE and mode(cfg) != 'realtime')
+            or (source == TIMED and mode(cfg) != 'auto')):
+        raise ValueError('字幕来源路线已变化，不能复用旧的文稿时间轴')
     doc = document_context.caption_document(job, cfg, fetch=False)
     report = read_json(job/REPORT, {})
+    expected = realtime_subtitles.recipe if source == realtime_subtitles.SOURCE else recipe
     if (not doc or meta.get('route_report_hash') != digest(report)
-            or report.get('recipe') != recipe(job,cfg,doc)):
+            or report.get('recipe') != expected(job,cfg,doc)):
         raise ValueError('文稿、剪点、倍速或字幕来源配置变化，需恢复字幕阶段')
     return report
 
@@ -208,9 +212,43 @@ def acoustic(job,cfg,windows):
         raise
 
 
+def realtime(job, cfg):
+    import document_context, recognition_order, realtime_subtitles, subtitle_review
+
+    meta = read_json(job / 'final_transcript.meta.json', {})
+    current = False
+    if meta:
+        try:
+            subtitle_review.current_basis(job, cfg)
+        except (KeyError, TypeError, OSError, ValueError):
+            pass
+        else:
+            if meta.get('source_kind') == realtime_subtitles.SOURCE:
+                return ''
+            current = True
+    try:
+        doc = None if cfg.get('caption_document_unreliable') else document_context.caption_document(job, cfg)
+        realtime_subtitles.apply(job, cfg, doc, REPORT)
+    except (KeyError, ValueError) as exc:
+        if current:
+            return ''
+        reason = str(exc)
+    else:
+        return ''
+    error = recognition_order.transcribe(job, cfg, 'realtime')
+    record = read_json(job / recognition_order.RECORD, {})
+    atomic_json(job / (REPORT if not error else 'caption_source_attempt.json'),
+                {'route': 'realtime_recognition', 'reason': reason,
+                 'audio_sha256': file_hash(subtitle_review.audio_path(job)),
+                 'model': record.get('selected'), 'recognition_receipt': recognition_order.RECORD})
+    return error
+
+
 def select_transcript(job, cfg):
     import asr_backend, document_context, subtitle_review, timed_audio_alignment as audio, timed_caption_route as route
     selected = mode(cfg)
+    if selected == 'realtime':
+        return realtime(job, cfg)
     explicit_doc=bool(cfg.get('ai_doc_path'))
     doc=document_context.caption_document(job,cfg,fetch=False) if explicit_doc else None
     meta=read_json(job/'final_transcript.meta.json', {})

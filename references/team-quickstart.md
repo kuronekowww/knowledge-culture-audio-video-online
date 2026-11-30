@@ -37,7 +37,9 @@ python scripts/flow.py batch --manifest batch.json --only K01 K03
 
 ## 字幕从哪里来
 
-平常只给声音 ID 即可。工具先比对这条声音的 AI 文稿和剪辑后的原声：能对上的短句沿用时码，局部长段或开头缺口按原声补齐。整集以长段为主时，只做一次整轨识别并复用。常规结果由脚本推进，执行者一次核对，确实听不清且会影响含义的地方集中向用户确认。已有带时间的原始 JSON 时，每条声音可在 selection.segments[] 填自己的 ai_doc_path。文稿工具导出的纯文本可作校对依据；复用时间轴需要含 startTime、endTime、text 的原始数据。字幕核对通过后，任务目录内的 subtitles.srt 可直接导入剪映。[字幕来源与核对](subtitle-review.md)
+平常只给声音 ID 即可。新视频的 `subtitle_source=realtime` 先读带时码的 AI 文稿，长段在父段落时间范围内拆成短行并标记推断边界。文稿缺失或时码不可靠时按顺序尝试[四个百炼模型](bailian-asr.md)，再用已配置的本地识别。旧任务的 `auto` 延续原声声学校准，明确指定 `asr` 使用[常规百炼识别](bailian-asr.md)。已有带时码的原始 JSON 时，可按声音在 `selection.segments[]` 填 `ai_doc_path` 并保留 `startTime`、`endTime` 和 `text`。纯文稿可辅助语义核对。确实听不清且影响含义的问题集中向用户确认。字幕核对通过后输出 CSV 和可导入剪映的 SRT。[字幕来源与核对](subtitle-review.md)
+
+需要人工语义细分长段时，将 `caption_split_plan.json` 保存到任务目录。用当前带时码文稿的 `blocks_hash` 填 `document_sha256`，在 `blocks` 按父段 ID 写连续短句，如 `{"D0001":["原句前半","原句后半"]}`。拼回后须与该父段文字及次序一致，内部时码仍标为推断。
 
 ## 执行者只跟待办
 

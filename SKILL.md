@@ -19,7 +19,7 @@ description: 将喜马拉雅知识、心理、文化、历史故事的原声音�
 | 返回状态或阶段 | 执行者下一步 |
 |---|---|
 | awaiting_agent_title / awaiting_user_title | 补写标题或汇总给用户。等待时结束本轮，收到答复只登记获准条目。 |
-| cut_speed / subtitles | [切点与原声](references/production-reliability.md)、[字幕核对](references/subtitle-review.md)。脚本用最终原声抽样核对文稿时间轴，可用短句直接出字幕，缺口和逐词动画区间补词级时码，长段占绝大多数时一次识别整轨。执行者通读语义，一次核对术语、人名、数字、否定和引语，只列修改项；影响含义的听辨疑点集中请用户确认。 |
+| cut_speed / subtitles | 核对切点与最终原声。新视频字幕优先用带时码 AI 文稿，长段在父段落范围内拆短并标记推断边界。文稿缺失或不可靠时按百炼模型顺序识别，再用本地识别。核对人名、年代、数字、否定和引语，完成后输出 CSV 和 SRT。[字幕核对](references/subtitle-review.md) |
 | storyboard（纯图片） | 保留已通过的标题和任务专辑名，按需要加封面简称；在分镜中只写一次每镜信息点、原声依据及可见画面。脚本按[画面输入](references/team-visuals.md)编译提示词、写生图清单并注入画风、人物设定、封面版式、尺寸以及封面 high／正文 low。 |
 | review_images（纯图片） | 一轮查看本集封面、开头/中段/末尾抽取的三张正文图，并查看封面中央 3:4 裁图。核对标题逐字、人物、时代物件、无字、画风、面部及平坦背景的洁净度、主标题实际位置和中央 3:4 安全区，记录实际观察。不能看图时将同一组图交给可看图的同事。发现具体缺陷只修对应镜头。 |
 | awaiting_agent_web_animation | 按[网页动画](references/web-animation.md)及[交付验收](references/web-production.md)使用图像动作开场、六个常用和两个扩展知识模板。仅具体主体/事件需要时插图。引用当前字幕和真实资产。 |

@@ -95,10 +95,11 @@ def units_from_asr(data: dict, duration: int) -> list[dict]:
             if words and normalized(''.join(w.get('word', w.get('text', '')) for w in words)) == normalized(row['text']):
                 candidates.extend((w.get('word', w.get('text', '')), micros(w['start']), micros(w['end']), 'word') for w in words)
             else:
-                origin='document_segment' if (data.get('backend')=='verified_timed_document'
-                        and row.get('timing_source')=='document_segment') else 'segment'
+                kind = row.get('timing_source')
+                origin = (kind if data.get('backend') in ('verified_timed_document', 'inferred_document')
+                          and kind in ('document_segment', 'inferred_document') else 'segment')
                 candidates.append((row['text'], micros(row['start']), micros(row['end']), origin))
-            if data.get('backend')=='verified_timed_document' and row.get('block_ids'):
+            if data.get('backend') in ('verified_timed_document', 'inferred_document') and row.get('block_ids'):
                 for i in range(begin,len(candidates)):
                     block_ids_by_index[i+1]=row['block_ids']
     elif isinstance(data.get('timestamp'), list):
@@ -154,7 +155,7 @@ def suggested_cues(units: list[dict]) -> list[dict]:
     """Timing-grounded draft only; the reviewer chooses semantic boundaries."""
     groups, current = [], []
     for unit in units:
-        if unit.get('timing_source')=='document_segment':
+        if unit.get('timing_source') in ('document_segment', 'inferred_document'):
             if current:
                 groups.append(current)
                 current=[]
@@ -185,19 +186,23 @@ def current_basis(job: Path, cfg: dict) -> dict:
     if provenance.get('audio_sha256') != audio_sha or provenance.get('transcript_sha256') != raw_sha:
         raise ValueError('ASR来源未绑定当前音频；先运行transcribe，旧稿不能仅凭存在放行')
     context = shared_album.selected_context(job, cfg)
-    settings = cfg.get('asr', {})
-    if provenance.get('source_kind')=='verified_timed_document':
-        import caption_routing
+    import caption_routing, recognition_order, realtime_subtitles
+    source_kind = provenance.get('source_kind')
+    effective = recognition_order.effective(job, cfg, caption_routing.mode(cfg))
+    settings = effective.get('asr', {})
+    if source_kind in (caption_routing.TIMED, realtime_subtitles.SOURCE):
         report=caption_routing.current_report(job,cfg,provenance)
-        identity={'backend':caption_routing.TIMED,'source_recipe':report['recipe'],
+        identity={'backend':source_kind,'source_recipe':report['recipe'],
                   'report_hash':provenance['route_report_hash']}
     else:
-        identity = asr_backend.identity(cfg)
+        if caption_routing.mode(cfg) == 'realtime' and effective is cfg:
+            raise ValueError('实时字幕模式需核对文稿或记录所用识别模型')
+        identity = asr_backend.identity(effective)
         if provenance.get('backend_identity') != identity:
             raise ValueError('ASR后端、模型或运行版本变化，请先运行transcribe')
         if provenance.get('asr_settings_hash') != digest(settings):
             raise ValueError('ASR参数已变化或缺少版本记录，请先运行transcribe')
-        prompt = asr_backend.prompt(cfg, context['dictionary'])
+        prompt = asr_backend.prompt(effective, context['dictionary'])
         if provenance.get('prompt_hash') != digest(prompt):
             raise ValueError('专名提示已变化，请先运行transcribe')
     return {'schema': VERSION, 'audio_sha256': audio_sha, 'asr_sha256': raw_sha,
@@ -213,7 +218,7 @@ def prepare(job: Path, cfg: dict) -> dict:
     basis = current_basis(job, cfg)
     units = units_from_asr(read_json(job / 'final_transcript.json'), duration_us(audio_path(job)))
     context = shared_album.selected_context(job, cfg)
-    if basis['backend_identity'].get('backend')=='verified_timed_document':
+    if basis['backend_identity'].get('backend') in ('verified_timed_document', 'inferred_document'):
         import caption_routing, document_context
         context=caption_routing.mapped_reference(context,read_json(job/caption_routing.REPORT),
                                                document_context.caption_document(job,cfg,fetch=False))
@@ -229,9 +234,11 @@ def prepare(job: Path, cfg: dict) -> dict:
                'segmentation_policy': segmentation.POLICY,
                'suggested_cues': suggested_cues(units),
                'alignment_issues': [u['id'] for u in units if u['end_us']-u['start_us'] > segmentation.POLICY['max_seconds'] * 1_000_000]}
-    if basis['backend_identity'].get('backend')=='verified_timed_document':
+    if basis['backend_identity'].get('backend') in ('verified_timed_document', 'inferred_document'):
         report=read_json(job/'caption_source_report.json')
         request['timing_source']={'route':report['route'],'report':str(job/'caption_source_report.json'),
+                'inferred_cues':report.get('estimated_cues', 0),
+                'notes':report.get('note'),
                 'wordless_observations':[r for r in report.get('phrase_alignment',[])
                         if r.get('status')=='no_words_detected'
                         and r['end_us']-r['start_us']>=segmentation.POLICY['max_seconds']*1_000_000],

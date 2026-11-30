@@ -1,6 +1,6 @@
 {
   "skill": "knowledge-culture-audio-video-online",
-  "version": "2026.11.30-mosn-title",
+  "version": "2026.11.30-caption-routing",
   "spec_version": 17,
   "deployment_variant": "local",
   "layout_profile": {
@@ -24,8 +24,8 @@
     },
     {
       "path": "SKILL.md",
-      "sha256": "3c7e8b7942cd5511b3bb6200a1b867c81680a9897607801028cc028170cdf9a1",
-      "bytes": 8863
+      "sha256": "1fdda4c6dc126bac02b464d9d3d1769d824d66fc4d8f221c2c73ce631ab416f6",
+      "bytes": 8773
     },
     {
       "path": "agents/openai.yaml",
@@ -289,8 +289,8 @@
     },
     {
       "path": "references/bailian-asr.md",
-      "sha256": "54b7e7040c489556b82608c44969e912d2c7091d87314814e4f60eed5f34cf05",
-      "bytes": 1483
+      "sha256": "9a5f271d23256bcb964176b07da38d5e8d387899833843262b4fb54515ef7bac",
+      "bytes": 1805
     },
     {
       "path": "references/branding-layout.md",
@@ -349,8 +349,8 @@
     },
     {
       "path": "references/online-troubleshooting.md",
-      "sha256": "68b02b05de9cc4a66422b4c149e0ac2e8f9ba3e7e2e3b931a4bbf7cf37021125",
-      "bytes": 3278
+      "sha256": "37823012298d66ad68d97cac323fee29529a18e080e90f6558aa8ec8d8ff4fbe",
+      "bytes": 3529
     },
     {
       "path": "references/openfilm-output.md",
@@ -404,8 +404,8 @@
     },
     {
       "path": "references/server-runtime.md",
-      "sha256": "bfa917a831ecfc820586f12a80c17f35ec46e08b499b0c6a6c98a1a6d3a2e5f9",
-      "bytes": 6315
+      "sha256": "f764d4da92ad6a4efd3a71477fad0aa99bb82b3d7c6ced5d600599c538db00aa",
+      "bytes": 6489
     },
     {
       "path": "references/storyboard-prompts.md",
@@ -414,13 +414,13 @@
     },
     {
       "path": "references/subtitle-review.md",
-      "sha256": "4a65ca10fea6c379434bc202762cfcdc4cfeeb3a9f78e970fbd30537c1dc6b0a",
-      "bytes": 6683
+      "sha256": "97b4be7033c3eb5cd5c0d37855a83acf9f9e93caabff2e3eb42ddfe20c1e9591",
+      "bytes": 7126
     },
     {
       "path": "references/team-quickstart.md",
-      "sha256": "8bab30de424261f29660f2a45e7642d9291e08b7133dcb01ab25c7566d5d2955",
-      "bytes": 6554
+      "sha256": "9808eaa386b5dd2980f9ae36df05ad12498aed332d752c2760a68afa3937018c",
+      "bytes": 6921
     },
     {
       "path": "references/team-visuals.md",
@@ -439,8 +439,8 @@
     },
     {
       "path": "references/workflow.md",
-      "sha256": "5a235129a307bad5b7305f0af3739e6082f1d8b6dbb7440467dcaa0a816e380f",
-      "bytes": 9644
+      "sha256": "87e8c6dfc1d26d1642b3360ef51b577393e17f34b854e3d9823765a20ddeaa50",
+      "bytes": 10106
     },
     {
       "path": "references/xql-audio-source.md",
@@ -454,8 +454,8 @@
     },
     {
       "path": "requirements.txt",
-      "sha256": "ccb1187ac73825706897f9f2aa98899d6a8ca81cfc3c56eaaf518555ca94caa2",
-      "bytes": 33
+      "sha256": "c177d6e413f327aa197070a4dcdd1b28402f100ab42b44a29ae0f769c4dd00ff",
+      "bytes": 58
     },
     {
       "path": "runtime_profile.json",
@@ -509,13 +509,18 @@
     },
     {
       "path": "scripts/bailian_asr.py",
-      "sha256": "ca8b6d41ad2fa664f8734b9fe94c7fa98892885e71837be729ce9723c56efc6d",
-      "bytes": 17978
+      "sha256": "92847c3c5f1a67f0f2fd535f62c40ec0ea485f4f6d17b1b3936f17d775ac3bc7",
+      "bytes": 25240
     },
     {
       "path": "scripts/bailian_hotwords.py",
       "sha256": "11916bbddf97e5b0ee0e15dc1ce2c3864269577787aaf9cae546299cf32579eb",
       "bytes": 1568
+    },
+    {
+      "path": "scripts/bailian_realtime.py",
+      "sha256": "0bffaa46bbdf4b9654552d9d8bfbbc07aceae96fa282096231b37403d54bc712",
+      "bytes": 5524
     },
     {
       "path": "scripts/batch_runner.py",
@@ -534,8 +539,8 @@
     },
     {
       "path": "scripts/caption_routing.py",
-      "sha256": "bdc8f11e73e89389076b4b70c77083f22a893f812a03fcbf78f2f38e3a7d4f0b",
-      "bytes": 17739
+      "sha256": "d54c6f75321758facec5faa02b3feb095e2828d8bbf662a6a97ca6850d5a40e2",
+      "bytes": 19363
     },
     {
       "path": "scripts/check_environment.py",
@@ -619,8 +624,8 @@
     },
     {
       "path": "scripts/flow.py",
-      "sha256": "4c043986011213d01c125f6a74f457ffcbf025e9741fe3e3521b5fef219310a3",
-      "bytes": 30650
+      "sha256": "c56f35bafa473e6f1cc108f792363d299f55f0f801681f3674ff1267d7a4c198",
+      "bytes": 30790
     },
     {
       "path": "scripts/font_probe.mjs",
@@ -664,8 +669,8 @@
     },
     {
       "path": "scripts/job_versions.py",
-      "sha256": "119125154698516425eab816e89ef2d1bca2a42e3afe0a2192e9fa6dfe26aa02",
-      "bytes": 15335
+      "sha256": "32c428f83eaca100647a1dbaaea44e841f48bc5055b16fa2863a8761df775403",
+      "bytes": 15768
     },
     {
       "path": "scripts/layout_html.py",
@@ -749,8 +754,18 @@
     },
     {
       "path": "scripts/production_io.py",
-      "sha256": "b21370241fa495f06acb149760d116d40b303a6a3f9da36804c038390c28dccf",
-      "bytes": 7319
+      "sha256": "2b08db4f6fce770d6a8a867bf5e32ea084d5c32aea585623321dc78f8ac317c7",
+      "bytes": 7335
+    },
+    {
+      "path": "scripts/realtime_subtitles.py",
+      "sha256": "1d50b6973700df6daa57fb56e16b73cf50e3f6472ca23957e9433c11d7bfb8e6",
+      "bytes": 6391
+    },
+    {
+      "path": "scripts/recognition_order.py",
+      "sha256": "8e978ae3e826d4dfc23e4d7faba93db12d9048245c1e49f53e5c4d0b0589cb9a",
+      "bytes": 3819
     },
     {
       "path": "scripts/request_chunks.py",
@@ -814,8 +829,8 @@
     },
     {
       "path": "scripts/subtitle_review.py",
-      "sha256": "3cecedcf9bd8c4b7098ba2ea9555c96c21d9b75b0407d66384b36328dcc8941c",
-      "bytes": 27686
+      "sha256": "aa0626164bc33e7f640f5b3d9f10c81100c6ec83b7d6da543c6712f79ac465e1",
+      "bytes": 28310
     },
     {
       "path": "scripts/subtitle_segmentation.py",
@@ -956,6 +971,11 @@
       "path": "tests/test_quality_and_black_defaults.py",
       "sha256": "f6d0d8b0f552058db8571cbc42ff40e90e490ad85fba014e3d4bf9125565a308",
       "bytes": 3473
+    },
+    {
+      "path": "tests/test_realtime_subtitles.py",
+      "sha256": "0188dac2d917b4bb06b846839e653a66b6d5c98892a02b229feef390c4d65d0c",
+      "bytes": 8887
     },
     {
       "path": "tests/test_rpc_album_cover.py",

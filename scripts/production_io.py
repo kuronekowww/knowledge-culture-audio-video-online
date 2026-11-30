@@ -71,7 +71,7 @@ def preflight(jobs):
         check('catalog/'+job.name,catalog,job)
         def asr(c=cfg,j=job):
             import caption_routing
-            if caption_routing.mode(c)=='auto':
+            if caption_routing.mode(c) in ('auto', 'realtime'):
                 return '按文稿/音轨缓存和局部声学校验分流；使用识别服务时检查对应配置'
             if c.get('asr',{}).get('backend','bailian_paraformer')!='bailian_paraformer':
                 import asr_backend

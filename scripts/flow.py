@@ -330,6 +330,7 @@ def create_selection(selection, destination):
             atomic_json(job/'config.json', {**oldcfg, **settings, 'album_id':album,
                         'highlight_id':plan['highlight_id'],
                         **individual,
+                        'subtitle_source':settings.get('subtitle_source', oldcfg.get('subtitle_source', 'auto') if oldcfg else 'realtime'),
                         'n_transcripts':settings.get('n_transcripts', oldcfg.get('n_transcripts', 100))})
             if titles:
                 atomic_json(job/'copy.json', {**read_json(job/'copy.json', {}), **titles})

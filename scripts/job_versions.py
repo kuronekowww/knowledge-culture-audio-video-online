@@ -192,6 +192,12 @@ def signature(stage: str, job: Path, cfg: dict):
             import document_context
             doc=document_context.caption_document(job,cfg,fetch=False)
             route_scope.extend([caption_routing.recipe(job,cfg,doc) if doc else None, h(caption_routing.REPORT),h('final_transcript.meta.json')])
+        if caption_routing.mode(cfg) == 'realtime':
+            import document_context, realtime_subtitles
+            doc = document_context.caption_document(job, cfg, fetch=False)
+            route_scope.extend([realtime_subtitles.recipe(job, cfg, doc) if doc else None,
+                cfg.get('caption_document_unreliable'), cfg.get('local_asr'),
+                h('caption_recognition_route.json'), h(caption_routing.REPORT)])
         payload = [optional_hash(subtitle_review.audio_path(job)), h('final_transcript.json'),
                    h('subtitles.csv'), shared_album.selected_context(job, cfg), route_scope,
                    asr_settings, cfg.get('subtitle_review_mode'), cfg.get('content_wordlist_mode','contextual'), asr_backend.identity(cfg), subtitle_review.review_version(),
