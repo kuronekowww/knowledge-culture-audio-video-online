@@ -11,7 +11,6 @@ selection顶层使用segments；内部为兼容固定身份仍使用highlight_id
   "album_id": "123456",
   "config": {
     "shared_root": "/data/knowledge-shared",
-    "csv": "/data/input/tracks.csv",
     "asset_allowed_hosts": [
       "your-real-media-host.example"
     ],
@@ -85,7 +84,7 @@ clips和content.evidence/return_hook用源音频秒，可用HH:MM:SS小数格式
 
 完整单集使用`selection_mode: "full_track"`，可省略clips；由脚本实测整条音频并保留原字节。没有真实回站钩子时省略return_hook，写content.return_hook_omission_reason。完整性、非前言、300秒及真实价值证据仍必需。选段的跨声音钩子还须提供同专辑身份、已核对的source_audio与来源文稿（source_document或已缓存文本）；程序能核区间和原句，执行者仍须复听该位置。详见[入口](entry-and-delivery.md)。
 
-selection.config不写album_id，放顶层。config的相对csv路径以各job为基准，推荐绝对路径；shared_root必须稳定且持久。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
+`album_id` 放在 selection 顶层。`config.shared_root` 使用稳定的持久目录，每条 `source_audio` 填实际下载或已核验的本地原声路径。纯图片首次提供creative_options真实确认；网页不以纯图片画风问答为入口门槛。同专辑后续可省略，让脚本从专辑级档案恢复。密钥只用环境变量。
 
 ```bash
 python scripts/flow.py select --input /batch/selection.json --manifest /batch/batch.json
@@ -132,4 +131,6 @@ image_manifest含quality=low、独立cover_portrait（原生1024×1536，全宽�
 
 纯色包框、每集标题检查与示例字段详见[专辑视觉资产](album-visuals.md)。cover_title_lines示例：["武则天的父亲请袁天罡看相，","他为啥不敢去？"]，episode_title为同一内容的完整单行；这是布局示例，不是当前专辑默认标题。
 
-总表优先：用户提供总表后先持久导入，再按声音ID点选，不重新查询全专辑清单。selection.config保留master_catalog行快照与已下载的album_visuals参考，不能拿另一声音的地址套用。10分钟按80～100张正文图、约7秒一镜规划，其他时长同比例；草稿名为专辑名_声音ID_视频标题。完整流程见[master-catalog.md](master-catalog.md)。
+原声按每条声音 ID [查询并下载](rpc-audio-source.md)。如使用总表提供文稿或专辑封面，保留相应的 `master_catalog` 行快照与 `album_visuals` 参考。[总表字段与用法](master-catalog.md)
+
+纯图片路线的 10 分钟正文按 80～100 张图、约 7 秒一镜规划，其他时长同比例。草稿名为“专辑名_声音ID_视频标题”。

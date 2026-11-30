@@ -1,7 +1,7 @@
 """线上知识文化长视频前序编排器（止于素材与时间线交接）。
 
 用法：
-  python3 run.py run --album-id 126589340 [--csv 表格.csv]
+  python3 run.py run --album-id 126589340 --track-id 声音ID
   python3 run.py resume --job-dir jobs/<album_id>
   python3 run.py status --job-dir jobs/<album_id>
   python3 run.py force-stage --job-dir jobs/<album_id> --stage prepare_handoff
@@ -61,26 +61,31 @@ def fail(stage: str, msg: str) -> int:
 # --------------------------------------------------------------------------- #
 
 def stage_fetch(job: Path, cfg: dict) -> str:
-    # Fetch only the selected track before any creative/paid work; report its real length.
-    if cfg.get('master_catalog'):
-        import master_catalog, entry_preflight, content_selection
-        from download_audio import download_one
-        row = master_catalog.input_row(job, cfg)
-        plan=read_json(job/'cut_plan.json',{})
-        if plan.get('source_audio') and str(plan.get('track_id'))==row['track_id']:
-            source=production_checks.path_at(job,plan['source_audio'])
-            result={'status':'provided','track_id':row['track_id'],'path':str(source)}
-        else:result = download_one(row, job/'audio', False, shared_album.album_root(cfg)/'audio')
-        if result['status'] == 'failed': return '入口音频下载失败：'+result['error']
-        atomic_json(job/'download_result.json', result)
-        length = entry_preflight.probe(Path(result['path']))
-        atomic_json(job/'source_preflight.json', {'track_id':row['track_id'], 'source_audio':result['path'],
-                    'source_sha256':file_hash(Path(result['path'])), 'actual_seconds':length,
-                    **content_selection.speed_options(length, content_selection.speed(plan,cfg)), 'speed_scope':'whole_source',
-                    'duration_ok':length>=content_selection.minimum(), 'content_review':'agent_required',
-                    'delivery':__import__('delivery').requested(cfg)})
-        if length < content_selection.minimum():
-            return f'入口预检：声音{row["track_id"]}真实时长{length:.3f}秒，不足300秒；完整短集也不例外。保留本次来源，不自动换声音。'
+    # Candidate analysis records actual media duration before editorial work.
+    track_id = cfg.get('requested_track_id')
+    if track_id:
+        import content_selection
+        import entry_preflight
+        from delivery import requested
+        error = stage_download_audio(job, cfg)
+        if error:
+            return '入口' + error
+        result = read_json(job / 'download_result.json')
+        path = production_checks.path_at(job, result['path'])
+        length = result.get('actual_seconds') or entry_preflight.probe(path)
+        plan = read_json(job / 'cut_plan.json', {})
+        report = {'track_id': result['track_id'], 'source_audio': str(path),
+                  'source_sha256': result['sha256'], 'actual_seconds': length,
+                  **content_selection.speed_options(length, content_selection.speed(plan, cfg)),
+                  'speed_scope': 'whole_source', 'duration_ok': length >= content_selection.minimum(),
+                  'content_review': 'agent_required', 'delivery': requested(cfg)}
+        for key in ('track_name', 'duration', 'is_trailer', 'audio_path_field'):
+            if key in result:
+                report[key] = result[key]
+        atomic_json(job / 'source_preflight.json', report)
+        if not report['duration_ok']:
+            return f'入口预检：声音{result["track_id"]}真实时长{length:.3f}秒，不足300秒。'
+
     return shared_album.fetch(job, cfg)
 
 
@@ -97,29 +102,29 @@ def _csv_has_transcript(job: Path) -> bool:
 
 
 def stage_download_audio(job: Path, cfg: dict) -> str:
-    from download_audio import download_one
+    from download_audio import download_track, verified_job_audio
+
     plan = read_json(job / 'cut_plan.json', {})
-    track_id = str(plan.get('track_id', ''))
+    requested_track = str(cfg.get('requested_track_id') or '')
+    track_id = str(plan.get('track_id') or requested_track)
+    if not track_id:
+        return '缺少要下载的声音 ID'
+    if requested_track and requested_track != track_id:
+        return '选段声音 ID 与该任务绑定的声音 ID 不符'
     if plan.get('source_audio'):
-        path = Path(plan['source_audio']).expanduser()
-        if not path.is_absolute():
-            path = job / path
+        path = production_checks.path_at(job, plan['source_audio'])
         if not path.is_file():
             return 'cut_plan.source_audio指定的文件不存在'
-        atomic_json(job / 'download_result.json', {'track_id': track_id, 'path': str(path.resolve()), 'sha256': file_hash(path)})
+        atomic_json(job / 'download_result.json', {'track_id': track_id, 'path': str(path), 'sha256': file_hash(path)})
         return ''
-    if not cfg.get('csv') and not cfg.get('master_catalog'):
-        import xql_catalog
-        xql_catalog.ensure_job_catalog(job, cfg)
-    rows = shared_album.input_rows(job, cfg)
-    selected = next((r for r in rows if r['track_id'].strip() == track_id), None)
-    if selected and selected.get('track_play_path'):
-        result = download_one(selected, job / 'audio', False, shared_album.album_root(cfg) / 'audio')
-        if result['status'] == 'failed':
-            return '音频下载失败: ' + result['error']
-        atomic_json(job / 'download_result.json', result)
+    if verified_job_audio(job, track_id):
         return ''
-    return '当前清单没有对应 track_id 的音频路径；请检查 XQL 快照/兼容 CSV，或在 cut_plan.source_audio 指定确切文件'
+    try:
+        result = download_track(track_id, job / 'audio', cfg=cfg)
+    except (OSError, ValueError, RuntimeError) as exc:
+        return '音频下载失败：' + str(exc)
+    atomic_json(job / 'download_result.json', result)
+    return ''
 
 
 def stage_cut_speed(job: Path, cfg: dict) -> str:
@@ -512,7 +517,7 @@ RUNNERS: dict[str, Callable[[Path, dict], str]] = {
 
 HUMAN_HINT = {
     "analyze_highlights": "Agent选定剧情后写cut_plan，脚本自动登记固定高光ID，无需用户逐条确认。",
-    "download_audio": "按专辑 XQL 清单下载选中 track_id；本地音频通过 cut_plan.source_audio 指定。",
+    "download_audio": "通过 MOSN 下载选中声音；本地音频通过 cut_plan.source_audio 指定。",
     "subtitles": "核对subtitle_review_request.json中的术语、数字、引文和语义，写response后续跑，脚本会自动套用。",
     "storyboard": "Agent写分镜/文案/图片清单；脚本自动校验时码并绑定。",
     "review_images": "脚本自动校验图片文件、方向和来源版本，无人工审核。",
@@ -617,7 +622,8 @@ def load_job_cfg(job: Path) -> dict:
 
 
 def create_job(album_id: str, n_transcripts: int | None, csv_path: str | None = None,
-               job_id: str | None = None, shared_root: str | None = None) -> Path:
+               job_id: str | None = None, shared_root: str | None = None,
+               track_id: str | None = None) -> Path:
     name = job_id or album_id
     if not album_id.isdigit() or not re.fullmatch(r'[A-Za-z0-9_-]+', name):
         raise ValueError('album_id必须是数字；job-id只允许字母、数字、下划线和连字符')
@@ -631,6 +637,13 @@ def create_job(album_id: str, n_transcripts: int | None, csv_path: str | None = 
         cfg['production_profile'] = PROFILE
         cfg['cover_policy_version'] = 2
     cfg['album_id'] = album_id
+    if track_id:
+        from mosn_album_track import normalize_track_id
+        track_id = str(normalize_track_id(track_id))
+        old_track = cfg.get('requested_track_id') or read_json(job / 'cut_plan.json', {}).get('track_id')
+        if old_track and str(old_track) != track_id:
+            raise ValueError('不可把已有任务改绑到另一声音')
+        cfg['requested_track_id'] = track_id
     cfg['n_transcripts'] = n_transcripts if n_transcripts is not None else cfg.get('n_transcripts', 100)
     if csv_path:
         source = Path(csv_path).expanduser().resolve()
@@ -750,7 +763,8 @@ def main() -> int:
     p_run = sub.add_parser("run")
     p_run.add_argument("--album-id", required=True)
     p_run.add_argument("--n", type=int)
-    p_run.add_argument("--csv", help="可选旧 CSV 兼容入口；省略时按 album-id 自动查询 XQL 音频清单")
+    p_run.add_argument("--track-id", help="指定要分析的声音 ID")
+    p_run.add_argument("--csv", help="可选旧 CSV，读取声音 ID 和文稿")
 
     p_run.add_argument('--job-id', help='高光独立任务ID，同专辑可创建多个job')
     p_run.add_argument('--shared-dir', help='跨job共享缓存根目录')
@@ -825,7 +839,9 @@ def main() -> int:
 
 
     if args.cmd == "run":
-        job = create_job(args.album_id, args.n, args.csv, args.job_id, args.shared_dir)
+        job = create_job(args.album_id, args.n, args.csv,
+                         args.job_id or (f"{args.album_id}-{args.track_id}-analysis" if args.track_id else None),
+                         args.shared_dir, track_id=args.track_id)
         if args.init_only:
             print(job); return 0
         return run_pipeline(job)

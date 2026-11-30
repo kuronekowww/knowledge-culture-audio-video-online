@@ -41,27 +41,33 @@ def preflight(jobs):
     if any(read_json(job/'config.json',{}).get('creative_options',{}).get('branding_enabled',True) is True for job in jobs):
         import branding_assets
         check('brand/playback_image',lambda:branding_assets.playback_image(spec['branding']['elements']['playback'],2_000_000))
-    import shared_album, xql_catalog, bailian_asr, bailian_hotwords
+    import shared_album, master_catalog, bailian_asr, bailian_hotwords
     for job in jobs:
         cfg=read_json(job/'config.json',{})
         check('write/'+job.name,lambda j=job:writable(j),job)
         check('cache/'+job.name,lambda c=cfg:writable(shared_album.album_root(c)),job)
         def catalog(c=cfg,j=job):
             plan=read_json(j/'cut_plan.json',{})
-            if plan.get('source_audio') and (c.get('user_transcript_path') or c.get('ai_doc_path')):
+            if plan.get('source_audio'):
                 import document_context, production_checks
                 if c.get('user_transcript_path'):
                     document_context.supplied_reference(j,c)
                 if c.get('ai_doc_path'):
                     document_context.caption_document(j,c,fetch=False)
                 return {'source':'explicit_local_track','track_id':plan.get('track_id'),'audio':str(production_checks.source_audio(j))}
+            track=plan.get('track_id') or c.get('requested_track_id')
+            metadata={}
             if c.get('master_catalog'):
-                import master_catalog
                 row=master_catalog.selected_row(j,c)
-                return {'source':'master_catalog','selected_track_id':row['track_id'],'rows':1}
-            if c.get('csv'): return {'rows':len(shared_album.input_rows(j,c))}
-            if (j/xql_catalog.SNAPSHOT).is_file(): return {'rows':len(xql_catalog.read_snapshot(j/xql_catalog.SNAPSHOT,c['album_id']))}
-            xql_catalog.signature();return '签名存在；未发起查询'
+                if track and master_catalog.identifier(track,'track_id')!=row['track_id']:
+                    raise ValueError('指定声音ID与总表选中行不一致')
+                track=row['track_id']
+                metadata={'metadata':'master_catalog','rows':1}
+            elif c.get('csv'):
+                metadata={'metadata':'csv','rows':len(shared_album.input_rows(j,c))}
+            if track:
+                return {'source':'mosn_track_info','selected_track_id':master_catalog.identifier(track,'track_id'),**metadata}
+            return {'source':'mosn_album_tracks','album_id':master_catalog.identifier(c['album_id'],'album_id'),**metadata}
         check('catalog/'+job.name,catalog,job)
         def asr(c=cfg,j=job):
             import caption_routing

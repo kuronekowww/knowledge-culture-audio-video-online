@@ -23,11 +23,11 @@ python3 "技能目录/scripts/runtime_doctor.py" --install-missing
 
 同机器、同模式、工具路径及依赖文件未变时直接复用探测收据。更换解释器、浏览器、运行库或修复安装后可加 `--refresh`。错误保留准确缺项，本次输出里查看 `errors`。
 
-首次配置业务凭据时把 `.env.example` 复制为 `.env`（保留已有文件），仅填写所需字段或用进程环境变量。总表已点选声音时可省 XQL 凭据。发行包不含 `.env`。维护者运行 `python3 scripts/package_team.py --output /发行目录/团队版.zip --version 本次版本号`，会刷新文件清单并核对包内每项字节。
+首次配置业务凭据时把 `.env.example` 复制为 `.env`（保留已有文件），仅填写所需字段或用进程环境变量。按声音 ID 获取原声需能访问 MOSN。发行包不含 `.env`。维护者运行 `python3 scripts/package_team.py --output /发行目录/团队版.zip --version 本次版本号`，会刷新文件清单并核对包内每项字节。
 
-沿用原包实际环境变量XIMALAYA_XQL_SIGNATURE（声音目录）、DASHSCOPE_API_KEY（百炼）、GPT_IMAGE_2_TOKEN（生图），具体ASR凭据配置见bailian-asr.md；配置密钥不输出明文。服务地址由实际平台提供，不能因附件出现某地址就切换线上服务。未联网核实价格、额度或服务政策，不把历史文档当作当前保证。
+按路线配置 `DASHSCOPE_API_KEY`（百炼）和 `GPT_IMAGE_2_TOKEN`（生图），ASR 配置见[百炼识别](bailian-asr.md)。`XIMALAYA_XQL_SIGNATURE` 仅供手动运行历史清单工具时使用。服务地址取当前部署配置，凭据只检查是否存在。
 
-config可配置csv、mosn_base_url、shared_root、asset_allowed_hosts、upload_command、asr、subtitle_review_command。取专辑声音清单流程见xql-audio-source.md；已有本地声音可通过cut_plan.source_audio指定，仍需真实选段与价值证据。shared_root必须持久化且同一用户同专辑跨任务相同，才能复用画风与缓存。默认新命名空间不读旧小说任务。
+config 可配置 `mosn_base_url`、`shared_root`、`asset_allowed_hosts`、`upload_command`、`asr` 和 `subtitle_review_command`。旧任务可继续读取 `csv` 的声音 ID 与文稿。新原声按[声音 RPC](rpc-audio-source.md)获取，已有本地原声可通过 `cut_plan.source_audio` 指定。使用持久的 `shared_root` 供同一用户同专辑跨任务复用画风与缓存。
 
 技能目录可只读，运行产物只写配置的任务/共享目录。每租户隔离缓存、凭据和上传域名；文件锁适用于共同文件系统，不是跨容器任务队列。默认2个job、3个生图提交和3个下载并发；长视频图片多且有费用，按用户范围/预算控制，不自动8条全专辑铺开。部署恢复和检查见performance.md。
 
@@ -39,6 +39,6 @@ config可配置csv、mosn_base_url、shared_root、asset_allowed_hosts、upload_
 
 组装版本由runtime_profile.json决定；本地版自动发现/复用capcut-mate与其虚拟环境，线上版读取配置远程地址。本地启动只监听127.0.0.1，结束后关闭本次启动的服务，不停止用户原有服务。配置与命令见[draft-assembly.md](draft-assembly.md)。
 
-总表输入支持CSV/TSV与简单值XLSX，无新增Python依赖；统一media_base用于音频/封面相对路径。索引须落在当前用户持久共享目录，默认KNOWLEDGE_SHARED_DIR/master-catalog.json。总表入口只处理选中声音，不需要XQL签名，最终字幕ASR仍需对应凭据。详见[master-catalog.md](master-catalog.md)。
+可选总表支持 CSV、TSV 和简单值 XLSX，`media_base` 可解析封面相对路径。索引默认保存在 `KNOWLEDGE_SHARED_DIR/master-catalog.json`。详见[总表字段与用法](master-catalog.md)。
 
 网页预检也执行Chrome/Chromium的版本命令，并在所选运行目录实际解析浏览器控制依赖；首次可以指定 `--browser /实际可执行文件`。合格路径写入共享记录。建议将固定的网页运行库放在共享目录，勿将某一集的工程或临时缓存当作永久安装。

@@ -18,7 +18,9 @@
 
 ## 上传与配置
 
-生图、ASR、XQL凭据可用技能根目录.env或进程环境，环境优先；只报告是否存在，不回显值。通过平台上传时逐项处理upload_request.assets的实际文件，不只上传tar.gz/JSON作为交付。平台真实返回的素材URL回填uploaded_assets.json的asset_id/sha256/url/expires_at；按实际域名配置精确asset_allowed_hosts。当前契约要求HTTPS、无重定向、真实完整字节；仅已验证的URL可发布。内置线上组装只使用配置的capcut.api_base，不换成本机或猜测公开地址。缺少上传能力时保留awaiting_upload，指出具体缺项。
+声源下载失败时先核对 MOSN 是否可达、声音和专辑 ID 是否匹配以及返回是否有完整音频。[声音 RPC 排查](rpc-audio-source.md)
+
+生图和 ASR 凭据可用技能根目录 `.env` 或进程环境，环境优先。只报告是否存在。通过平台上传时逐项处理upload_request.assets的实际文件，不只上传tar.gz/JSON作为交付。平台真实返回的素材URL回填uploaded_assets.json的asset_id/sha256/url/expires_at；按实际域名配置精确asset_allowed_hosts。当前契约要求HTTPS、无重定向、真实完整字节；仅已验证的URL可发布。内置线上组装只使用配置的capcut.api_base，不换成本机或猜测公开地址。缺少上传能力时保留awaiting_upload，指出具体缺项。
 
 ## 字幕反复失败
 

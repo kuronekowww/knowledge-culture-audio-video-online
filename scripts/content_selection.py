@@ -159,8 +159,12 @@ def validate_job(job):
             import master_catalog
             row=master_catalog.lookup(cfg['master_catalog']['path'],tid)
             if row['album_id']!=str(cfg['album_id']):raise ValueError('回站声音不属于本专辑')
-        elif not any(str(r.get('track_id'))==tid for r in shared_album.input_rows(job,cfg)) and str(cache.get('track_id'))!=tid:
-            raise ValueError('当前专辑清单/缓存没有该回站声音，不能仅用数字ID放行')
+        elif str(cache.get('track_id')) != tid:
+            from download_audio import cached_track_info
+            if not cached_track_info(tid, cfg) and not any(
+                str(row.get('track_id')) == tid for row in shared_album.input_rows(job, cfg)
+            ):
+                raise ValueError('当前专辑的 MOSN 音频缓存或历史清单没有该回站声音')
         a=production_checks.path_at(job,hook.get('source_audio',''))
         if not a.is_file() or seconds(hook['end'])>subtitle_review.duration_us(a)/1e6+.12:
             raise ValueError('跨声音回站须用实际已核对的return_hook.source_audio验证时长')

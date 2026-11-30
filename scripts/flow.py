@@ -407,7 +407,7 @@ def main():
     start = sub.add_parser('start')
     start.add_argument('--album-id')
     start.add_argument('--catalog',type=Path,help='已导入的标准总表JSON')
-    start.add_argument('--track-id',help='从总表精确选中这一条声音')
+    start.add_argument('--track-id',help='指定声音 ID；缺少专辑 ID 时通过 MOSN 查询')
     start.add_argument('--config', type=Path, help='可选平台设置JSON；仅使用已配置的凭据环境变量')
     pre=sub.add_parser('preflight',help='先检查已提供的候选，不要求ASR、生图凭据或创作方式')
     pre.add_argument('--input',type=Path,required=True);pre.add_argument('--output',type=Path)
@@ -454,25 +454,41 @@ def main():
             atomic_json(a.output or a.input.with_suffix('.preflight.json'),result)
             print(json.dumps(result,ensure_ascii=False,indent=2));return 0 if result['ok'] else 1
         if a.cmd == 'start':
-            if a.track_id and not a.catalog:
-                candidate=config.SHARED_ROOT/'master-catalog.json'
-                if not candidate.is_file():raise ValueError('尚无持久总表索引，请先导入总表，或显式指定--catalog')
-                a.catalog=candidate
+            settings = read_json(a.config) if a.config else {}
+            if not isinstance(settings, dict) or 'album_id' in settings or 'requested_track_id' in settings:
+                raise ValueError('平台 config 须为对象，声音和专辑 ID 由命令行指定')
+            if a.track_id:
+                from mosn_album_track import normalize_track_id
+                a.track_id = str(normalize_track_id(a.track_id))
+                if not a.catalog:
+                    import master_catalog
+                    candidate = Path(settings.get('shared_root') or config.SHARED_ROOT).expanduser() / 'master-catalog.json'
+                    if candidate.is_file() and master_catalog.lookup(candidate, a.track_id, required=False):
+                        a.catalog = candidate
             if a.catalog:
-                if not a.track_id:raise ValueError('总表入口需要--track-id')
+                if not a.track_id:
+                    raise ValueError('总表入口需要 --track-id')
                 import master_catalog
-                row=master_catalog.lookup(a.catalog,a.track_id)
-                if a.album_id and a.album_id!=row['album_id']:raise ValueError('专辑ID与总表选中行不一致')
-                a.album_id=row['album_id'];a.track_id=row['track_id']
-            elif not a.album_id:raise ValueError('需要--album-id，或--catalog与--track-id')
-            job_id=a.album_id+'-'+a.track_id+'-analysis' if a.catalog else a.album_id+'-analysis'
-            job = run.create_job(a.album_id, None, job_id=job_id)
-            if a.config:
-                settings = read_json(a.config)
-                if not isinstance(settings, dict) or 'album_id' in settings:
-                    raise ValueError('平台config须为对象，不可覆盖album_id')
-                atomic_json(job/'config.json', {**run.load_job_cfg(job), **settings})
-            if a.catalog:master_catalog.configure(job,read_json(job/'config.json'),a.catalog,a.track_id)
+                row = master_catalog.lookup(a.catalog, a.track_id)
+                if a.album_id and a.album_id != row['album_id']:
+                    raise ValueError('专辑 ID 与总表选中行不一致')
+                a.album_id = row['album_id']
+            elif a.track_id and not a.album_id:
+                from download_audio import cached_track_info
+                from mosn_album_track import query_base_track_info
+                track = cached_track_info(a.track_id, settings)
+                if not track:
+                    endpoint = {'mosn_base_url': settings.get('mosn_base_url') or config.MOSN_BASE_URL}
+                    track = query_base_track_info(a.track_id, endpoint)
+                a.album_id = track['album_id']
+            if not a.album_id:
+                raise ValueError('需要 --track-id 或 --album-id')
+            job_id = f'{a.album_id}-{a.track_id}-analysis' if a.track_id else f'{a.album_id}-analysis'
+            job = run.create_job(a.album_id, None, job_id=job_id, track_id=a.track_id)
+            if settings:
+                atomic_json(job / 'config.json', {**run.load_job_cfg(job), **settings})
+            if a.catalog:
+                master_catalog.configure(job, run.load_job_cfg(job), a.catalog, a.track_id)
             jobs = [job]
             log = job/'flow.log'
         elif a.cmd in {'select','batch'}:

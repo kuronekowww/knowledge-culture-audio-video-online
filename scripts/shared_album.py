@@ -20,18 +20,22 @@ def album_root(cfg: dict) -> Path:
     return root / 'albums' / album
 
 
-def input_rows(job: Path, cfg: dict) -> list[dict]:
+def input_rows(job: Path, cfg: dict, *, include_xql: bool = True) -> list[dict]:
     if cfg.get('master_catalog'):
         import master_catalog
         return [master_catalog.input_row(job,cfg)]
     raw = cfg.get('csv')
     if not raw:
+        if not include_xql:
+            return []
         import xql_catalog
         snapshot = job / xql_catalog.SNAPSHOT
         return xql_catalog.read_snapshot(snapshot, cfg['album_id']) if snapshot.is_file() else []
     path = Path(raw).expanduser()
     if not path.is_absolute():
         path = job / path
+    if not path.is_file() and (job / 'input_snapshot.csv').is_file():
+        path = job / 'input_snapshot.csv'
     with path.open(encoding='utf-8-sig', newline='') as f:
         rows = list(csv.DictReader(f))
     ids = [r.get('track_id', '').strip() for r in rows]
@@ -99,15 +103,20 @@ def fetch(job: Path, cfg: dict) -> str:
         writer.writerow([cfg['album_id'],track,track,text,''])
         atomic_bytes(job/f"album_{cfg['album_id']}_transcripts.csv",local.getvalue().encode('utf-8-sig'))
         return ''
-    if not cfg.get('csv') and not cfg.get('master_catalog'):
-        import xql_catalog
-        xql_catalog.ensure_job_catalog(job, cfg)
-    rows = input_rows(job, cfg)
-    if not cfg.get('csv') and not cfg.get('master_catalog'):
-        rows = rows[:max(1, int(cfg.get('n_transcripts', 100)))]
     remote_config = {'mosn_base_url': cfg.get('mosn_base_url') or config.MOSN_BASE_URL}
+    rows = input_rows(job, cfg, include_xql=not track)
+    if track:
+        selected = next((row for row in rows if row['track_id'].strip() == str(track)), None)
+        rows = [selected or {'track_id': str(track)}]
+    elif not cfg.get('csv') and not cfg.get('master_catalog'):
+        limit = max(1, int(cfg.get('n_transcripts', 100)))
+        if rows:
+            rows = rows[:limit]
+        else:
+            ids = mosn.query_album_track_ids(cfg['album_id'], limit, remote_config) or []
+            rows = [{'track_id': str(track_id)} for track_id in ids]
     if not rows:
-        return '无可用 track_id；请检查输入清单或 XQL 查询结果'
+        return '无可用声音 ID；请指定声音 ID，或核对专辑 MOSN 接口/兼容清单'
     output = []
     failures = 0
     ttl = float(cfg.get('transcript_cache_ttl', 86400))

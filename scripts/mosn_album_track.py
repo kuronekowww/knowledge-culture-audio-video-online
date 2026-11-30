@@ -1,13 +1,15 @@
 """
-rpc调用：喜马拉雅 mosn 专辑音频列表与单条 AI 文稿（queryAiDocByTrackId）获取
+喜马拉雅 MOSN 入口：专辑声音 ID、声音基础信息及单条 AI 文稿。
 """
 
 from __future__ import annotations
 
 import json
+from pathlib import PurePosixPath
 import random
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -41,6 +43,119 @@ def _mosn_numeric_id(val: str | int) -> int:
     if s.isdigit():
         return int(s)
     return val
+
+
+def _positive_rpc_integer(value: Any, field: str, maximum: int) -> int:
+    if isinstance(value, str):
+        digits = value.strip()
+        if digits.isascii() and digits.isdecimal():
+            digits = digits.lstrip("0") or "0"
+            if len(digits) <= len(str(maximum)):
+                value = int(digits)
+    if type(value) is not int or not 0 < value <= maximum:
+        raise ValueError(f"queryBaseTrackInfo 的 {field} 必须是有效正整数")
+    return value
+
+
+def normalize_track_id(value: str | int) -> int:
+    return _positive_rpc_integer(value, "请求 trackId", 2**63 - 1)
+
+
+def query_base_track_info(
+    track_id: str | int, config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Fetch one track by ID and select an audio URL from its playPathDto."""
+    long_max = 2**63 - 1
+    track = normalize_track_id(track_id)
+    headers = {
+        "x-client-app": "mainstay-mcp-proxy",
+        "x-request-group": "track-cell-proxy",
+        "x-request-method": "queryBaseTrackInfo",
+        "x-request-scope": "default",
+        "x-request-service": "com.ximalaya.track.cell.api.thrift.TrackCellProxyService$Iface",
+        "x-request-timeout": "3000",
+        "Content-Type": "application/json",
+    }
+    try:
+        response = requests.post(
+            _mosn_url(config), headers=headers, json={"trackId": track},
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "未知"
+        raise RuntimeError(f"queryBaseTrackInfo 声音 {track} 返回 HTTP {status}") from None
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"queryBaseTrackInfo 声音 {track} 请求失败（{type(exc).__name__}）"
+        ) from None
+    try:
+        payload = response.json()
+    except ValueError:
+        raise ValueError(f"queryBaseTrackInfo 声音 {track} 未返回有效 JSON") from None
+    body = payload.get("body", payload) if isinstance(payload, dict) else None
+    dto = body.get("baseTrackDto", body) if isinstance(body, dict) else None
+    if any(isinstance(part, dict) and part.get("success") is False
+           for part in (payload, body, dto)):
+        raise ValueError(f"queryBaseTrackInfo 声音 {track} 查询未成功")
+    if not isinstance(dto, dict):
+        raise ValueError(f"queryBaseTrackInfo 声音 {track} 缺少声音信息")
+
+    returned_track = _positive_rpc_integer(dto.get("trackId"), "返回 trackId", long_max)
+    if returned_track != track:
+        raise ValueError(f"queryBaseTrackInfo 声音 {track} 与返回 trackId 不符")
+    album = _positive_rpc_integer(dto.get("albumId"), "返回 albumId", long_max)
+    duration = _positive_rpc_integer(dto.get("duration"), "返回 duration（秒）", 2**31 - 1)
+    title = dto.get("title")
+    result = {
+        "track_id": str(track),
+        "album_id": str(album),
+        "track_name": title.strip() if isinstance(title, str) and title.strip() else str(track),
+        "duration": duration,
+        "track_play_path": "",
+        "audio_format": "",
+        "audio_path_field": "",
+    }
+    trailer = dto.get("isTrailer")
+    if type(trailer) in (bool, int) and trailer in (0, 1):
+        result["is_trailer"] = bool(trailer)
+
+    paths = dto.get("playPathDto")
+    if not isinstance(paths, dict):
+        return result
+    for field, audio_format in (
+        ("downloadPath", "mp3"),
+        ("downloadAacPath", "m4a"),
+        ("playPathHq", "m4a"),
+        ("playPath64", "mp3"),
+        ("playPathAacV164", "m4a"),
+        ("playPath32", "mp3"),
+        ("playPathAacV224", "m4a"),
+    ):
+        value = paths.get(field)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        path = value.strip()
+        try:
+            parsed = urlsplit(path)
+        except ValueError:
+            continue
+        if parsed.fragment or "\\" in path or path.startswith("//"):
+            continue
+        if parsed.scheme and (
+            parsed.scheme not in ("http", "https") or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+        ):
+            continue
+        if not parsed.path.strip("/") and not parsed.netloc:
+            continue
+        suffix = PurePosixPath(parsed.path).suffix.lower().lstrip(".")
+        if suffix in ("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "amr"):
+            audio_format = suffix
+        result.update(track_play_path=path, audio_format=audio_format, audio_path_field=field)
+        break
+    return result
+
 
 def query_album_track_ids(album_id: str | int,max_tracks: int,config: dict[str, Any] | None = None,) -> list[Any] | None:
     # 调用rpc接口：queryAlbumTrackIds请求专辑对应的音频列表，获取n个音频trackid列表，返回trackid列表，如果请求失败，则返回None

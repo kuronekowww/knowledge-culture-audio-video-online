@@ -136,16 +136,35 @@ def signature(stage: str, job: Path, cfg: dict):
             csv_path = job / csv_path
         payload = [cfg.get('album_id'), cfg.get('n_transcripts'), optional_hash(csv_path),
                    cfg.get('mosn_base_url'), cfg.get('transcript_cache_ttl', 86400)]
+        track_id = str(cfg.get('requested_track_id') or '')
+        if track_id and read_json(job / 'download_result.json', {}).get('source') == 'mosn':
+            from download_audio import verified_job_audio
+            source = verified_job_audio(job, track_id)
+            payload.append([track_id, source.get('sha256') if source else None])
     elif stage in {'analyze_highlights', 'download_audio'}:
         payload = [h('cut_plan.json')]
         if stage == 'download_audio':
             payload.append(h('download_result.json'))
             plan = read_json(job / 'cut_plan.json', {})
             if not plan.get('source_audio'):
-                from download_audio import build_url
-                row = next((r for r in shared_album.input_rows(job, cfg)
-                            if r['track_id'].strip() == str(plan.get('track_id', ''))), {})
-                payload.append([build_url(row.get('track_play_path') or ''), row.get('source_version', '')])
+                from download_audio import build_url, verified_job_audio
+                track_id = str(plan.get('track_id') or cfg.get('requested_track_id') or '')
+                saved = verified_job_audio(job, track_id)
+                if saved and saved.get('source') != 'mosn':
+                    # Keep old stamps valid when their local legacy source is still intact.
+                    if cfg.get('master_catalog'):
+                        import master_catalog
+                        legacy = master_catalog.selected_row(job, cfg)
+                        rows = [{**legacy, 'track_play_path': legacy.get('audio_url')}]
+                    else:
+                        try:
+                            rows = shared_album.input_rows(job, cfg)
+                        except (OSError, ValueError):
+                            rows = []
+                    row = next((r for r in rows if r['track_id'].strip() == track_id), {})
+                    payload.append([build_url(row.get('track_play_path') or ''), row.get('source_version', '')])
+                else:
+                    payload.append(['mosn', track_id, saved.get('sha256') if saved else None])
     elif stage == 'cut_speed':
         plan = read_json(job / 'cut_plan.json', {})
         source = plan.get('source_audio')

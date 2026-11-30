@@ -1,4 +1,4 @@
-"""Import a supplied master table once; resolve only the requested audio and cover."""
+"""Import optional track metadata and resolve the selected album cover."""
 import argparse
 import csv
 import io
@@ -18,7 +18,6 @@ ALIASES={
  'album_name':['album_name','albumName','专辑名称','专辑名'],
  'track_id':['track_id','trackId','声音ID','音频ID','声音编号'],
  'track_name':['track_name','trackName','声音名称','声音名','音频名称','声音标题'],
- 'audio_url':['audio_url','track_play_path','play_url','声音下载地址','音频下载地址','声音地址','音频地址','下载地址'],
  'album_cover_url':['album_cover_url','album_cover_path','cover_url','cover_path','专辑封面地址','专辑封面URL','专辑封面','封面地址'],
  'transcript':['transcript','文稿','逐字稿','声音文稿']}
 
@@ -103,7 +102,7 @@ def read_table(path,sheet=None):
         if key:
             if key in columns:raise ValueError('重复映射总表字段：'+key)
             columns[key]=i
-    for key in ('album_id','album_name','track_id','audio_url','album_cover_url'):
+    for key in ('album_id','album_name','track_id'):
         if key not in columns:raise ValueError('总表缺少列：'+key)
     return [{key:(row[i] if i<len(row) else '') for key,i in columns.items()} for row in rows[1:]]
 
@@ -119,13 +118,12 @@ def import_table(path,output,media_base=None,sheet=None):
         name=str(row['album_name'] or inherited[0]).strip()
         if not name:raise ValueError(f'第{index}行专辑名称为空')
         if track in ids:raise ValueError('总表声音ID重复，无法精确定位：'+track)
-        audio=media_url(row['audio_url'],base);cover=media_url(row.get('album_cover_url'),base) or inherited[1]
-        if not audio:raise ValueError(f'第{index}行缺少声音地址')
+        cover=media_url(row.get('album_cover_url'),base) or inherited[1]
         signature=(name,cover)
         if album in albums and albums[album]!=signature:raise ValueError('同专辑名称或封面地址冲突：'+album)
         albums[album]=signature;ids.add(track)
         item={'album_id':album,'album_name':name,'track_id':track,'track_name':str(row.get('track_name') or track).strip(),
-              'audio_url':audio,'album_cover_url':cover,'transcript':str(row.get('transcript') or '').strip()}
+              'audio_url':None,'album_cover_url':cover,'transcript':str(row.get('transcript') or '').strip()}
         items.append(item)
     result={'schema':'knowledge-master-catalog/v1','source_name':path.name,'source_sha256':file_hash(path),'media_base':base,'sheet':sheet,'rows':items}
     with file_lock(output.with_suffix('.lock')):
@@ -135,10 +133,11 @@ def import_table(path,output,media_base=None,sheet=None):
     return {'status':'catalog_imported','catalog':str(output),'albums':len(albums),'tracks':len(items),'downloads_started':False}
 
 
-def lookup(path,track_id):
+def lookup(path,track_id, *, required=True):
     value=read_json(Path(path));track=identifier(track_id,'track_id')
     if value.get('schema')!='knowledge-master-catalog/v1':raise ValueError('不是有效的标准总表')
     found=[row for row in value['rows'] if row['track_id']==track]
+    if not found and not required:return None
     if len(found)!=1:raise ValueError('声音ID未找到或不唯一：'+track)
     return found[0]
 
@@ -197,7 +196,7 @@ def prepare_cover(job,cfg):
 
 def input_row(job,cfg):
     row=selected_row(job,cfg)
-    return {**row,'track_play_path':row['audio_url']}
+    return {field:value for field,value in row.items() if field!='audio_url'}
 
 
 def main():

@@ -1,206 +1,193 @@
 #!/usr/bin/env python3
-"""按 XQL 专辑清单下载喜马拉雅音频，兼容旧 CSV（track_play_path + CDN 前缀）。
-
-CSV 结构：序号,track_id,track_name,track_play_path
-  track_play_path 是相对路径（如 storages/.../xxx.mp3），
-  完整地址 = CDN_BASE + track_play_path。
-
-用法：
-  python3 download_audio.py --album-id 41152491 --track-ids 330217947 330214363
-  python3 download_audio.py --csv 簪中录.csv --all --output-dir /path/to/audio
-  python3 download_audio.py --csv 簪中录.csv --track-ids 1004488340 --output-dir /path/to/audio --overwrite
-"""
-
+"""Download Ximalaya audio by track ID through MOSN."""
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
-import subprocess
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import requests
+
+import config
+import entry_preflight
+import mosn_album_track as mosn
 import timing
 from artifacts import atomic_copy, atomic_json, digest, file_hash, file_lock, read_json, verified_file
 
-# CDN 前缀：优先环境变量 AUDIO_CDN_BASE，默认喜马拉雅公网 CDN
-CDN_BASE = os.environ.get("AUDIO_CDN_BASE", "https://aod.cos.tx.xmcdn.com/")
-DEFAULT_OUTPUT = Path("audio")
 TIMEOUT = (15.0, 180.0)
 CHUNK_SIZE = 256 * 1024
 
 
-def load_rows(csv_path: Path) -> list[dict[str, str]]:
-    if not csv_path.is_file():
-        raise SystemExit(f"CSV 不存在: {csv_path}")
-    with csv_path.open(encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    # 兼容 BOM/空字段
-    required = {"track_id", "track_play_path"}
-    for col in required:
-        if col not in (reader.fieldnames or []):
-            raise SystemExit(f"CSV 缺少列 {col!r}，当前列: {reader.fieldnames}")
-    return rows
-
-
-def build_url(track_play_path: str) -> str:
-    path = track_play_path.strip().lstrip("/")
-    if path.startswith("http://") or path.startswith("https://"):
-        return path
-    return urljoin(CDN_BASE, path)
+def build_url(play_path: str) -> str:
+    return urljoin(config.AUDIO_CDN_BASE, play_path.strip().lstrip('/'))
 
 
 def safe_name(track_name: str, track_id: str, suffix: str) -> str:
     name = (track_name or track_id).strip()
-    # 去掉文件系统不友好字符
     for ch in '\\/:*?"<>|':
-        name = name.replace(ch, "_")
-    name = name.strip(" ._") or track_id
-    return f"{track_id}_{name}{suffix}"
+        name = name.replace(ch, '_')
+    name = name.encode('utf-8')[:180].decode('utf-8', errors='ignore').strip(' ._') or track_id
+    return f'{track_id}_{name}{suffix}'
 
 
-def _download_uncached(row: dict[str, str], output_dir: Path, overwrite: bool) -> dict:
-    track_id = row["track_id"].strip()
-    track_name = row.get("track_name", "").strip()
-    play_path = row["track_play_path"].strip()
-    url = build_url(play_path)
-    suffix = Path(urlsplit(play_path).path).suffix or ".mp3"
-
-    # 已有同名文件（按 track_id 前缀匹配）
-    existing = sorted(output_dir.glob(f"{track_id}_*")) if output_dir.is_dir() else []
-    if existing and not overwrite:
-        return {"track_id": track_id, "status": "skipped", "path": str(existing[0])}
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / safe_name(track_name, track_id, suffix)
-
-    result = {"track_id": track_id, "track_name": track_name, "url": url}
+def _fetch_media(row: dict, entry: Path) -> tuple[Path, float]:
+    if not row['track_play_path']:
+        raise ValueError('RPC 未返回可用的原声音频地址')
+    suffix = '.' + row['audio_format']
+    fd, pending = tempfile.mkstemp(prefix='.audio-', suffix=suffix, dir=entry)
+    temporary = Path(pending)
     try:
-        with timing.span('download', media='audio', track_id=track_id), requests.get(url, timeout=TIMEOUT, stream=True) as resp:
-            resp.raise_for_status()
-            fd, tmp = tempfile.mkstemp(prefix=f".{track_id}.", suffix=".part", dir=output_dir)
-            written = 0
+        with os.fdopen(fd, 'wb') as output, timing.span('download', media='audio', track_id=row['track_id']):
             try:
-                with open(fd, "wb") as out:
-                    for chunk in resp.iter_content(CHUNK_SIZE):
+                with requests.get(build_url(row['track_play_path']), timeout=TIMEOUT, stream=True) as response:
+                    response.raise_for_status()
+                    for chunk in response.iter_content(CHUNK_SIZE):
                         if chunk:
-                            out.write(chunk)
-                            written += len(chunk)
-                if written == 0:
-                    raise RuntimeError("下载结果为空")
-                Path(tmp).replace(target)
-            except Exception:
-                try:
-                    Path(tmp).unlink(missing_ok=True)
-                except OSError:
-                    pass
-                raise
-        result.update({"status": "downloaded", "path": str(target), "bytes": written})
-    except Exception as exc:
-        result.update({"status": "failed", "error": f"{type(exc).__name__}: {exc}"})
-    return result
+                            output.write(chunk)
+            except requests.HTTPError as exc:
+                status = exc.response.status_code if exc.response is not None else '未知'
+                raise RuntimeError(f'音频地址返回 HTTP {status}') from None
+            except requests.RequestException as exc:
+                raise RuntimeError(f'音频下载请求失败（{type(exc).__name__}）') from None
+        try:
+            seconds = entry_preflight.probe(temporary)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            raise ValueError('下载内容不是可核验的音频') from None
+        expected = row['duration']
+        if abs(seconds - expected) > max(2, min(5, expected * 0.01)):
+            raise ValueError(f'实测音频 {seconds:.3f} 秒，与 RPC 整集 {expected} 秒不符')
+        path = entry / (file_hash(temporary) + suffix)
+        temporary.replace(path)
+        return path, seconds
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
-def download_one(row: dict[str, str], output_dir: Path, overwrite: bool,
-                 cache_dir: Path | None = None) -> dict:
-    track_id = row['track_id'].strip()
-    if not track_id.isdigit():
-        raise ValueError('track_id必须是数字')
-    key = digest({'schema': 2, 'url': build_url(row['track_play_path']),
-                  'source_version': row.get('source_version', '')})
-    entry = (cache_dir or output_dir / '.cache') / key
-    receipt = entry / 'audio.json'
+def _cache_key(track_id: str, settings: dict) -> tuple[str, dict]:
+    endpoint = {'mosn_base_url': settings.get('mosn_base_url') or config.MOSN_BASE_URL}
+    return digest({'endpoint': endpoint, 'track_id': track_id}), endpoint
+
+
+def _cache_entry(key: str, settings: dict, cache_dir: Path | None = None) -> Path:
+    shared = Path(settings.get('shared_root') or config.SHARED_ROOT).expanduser()
+    return (cache_dir or shared / 'track-audio') / key
+
+
+def _cached_audio(entry: Path, track_id: str, expected_album: str) -> tuple[dict, Path] | None:
+    saved = read_json(entry / 'audio.json', {})
+    path = entry / saved.get('filename', 'missing')
+    if (saved.get('track_id') == track_id and (not expected_album or saved.get('album_id') == expected_album)
+            and verified_file(path, saved.get('sha256'))):
+        return saved, path
+    return None
+
+
+def cached_track_info(track_id: str, cfg: dict) -> dict:
+    track_id = str(mosn.normalize_track_id(track_id))
+    key, _ = _cache_key(track_id, cfg)
+    cached = _cached_audio(_cache_entry(key, cfg), track_id, str(cfg.get('album_id') or ''))
+    return cached[0] if cached else {}
+
+
+def download_track(track_id: str, output_dir: Path, overwrite: bool = False,
+                   *, cfg: dict | None = None, cache_dir: Path | None = None) -> dict:
+    settings = cfg or {}
+    track_id = str(mosn.normalize_track_id(track_id))
+    key, endpoint = _cache_key(track_id, settings)
+    entry = _cache_entry(key, settings, cache_dir)
+    expected_album = str(settings.get('album_id') or '')
     with file_lock(entry / 'download.lock'):
-        saved = read_json(receipt, {})
-        source = entry / saved.get('filename', 'missing')
-        if not overwrite and verified_file(source, saved.get('sha256')):
-            target = output_dir / safe_name(row.get('track_name', ''), track_id, source.suffix)
-            atomic_copy(source, target)
-            return {'track_id': track_id, 'status': 'skipped', 'path': str(target.resolve()),
-                    'sha256': saved['sha256'], 'source_key': key}
-        result = _download_uncached(row, entry, True)
-        if result['status'] != 'downloaded':
-            return result
-        source = Path(result['path'])
-        check = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0',
-            '-show_entries', 'stream=codec_type', '-of', 'default=nw=1:nk=1', str(source)],
-            capture_output=True, text=True, timeout=30)
-        if check.returncode or 'audio' not in check.stdout:
-            source.unlink(missing_ok=True)
-            return {'track_id': track_id, 'status': 'failed', 'error': '下载内容不是有效音频'}
-        sha = file_hash(source)
-        atomic_json(receipt, {'filename': source.name, 'sha256': sha, 'source_key': key})
-        target = output_dir / safe_name(row.get('track_name', ''), track_id, source.suffix)
+        cached = None if overwrite else _cached_audio(entry, track_id, expected_album)
+        if cached:
+            saved, source = cached
+        else:
+            info = mosn.query_base_track_info(track_id, endpoint)
+            if expected_album and info['album_id'] != expected_album:
+                raise ValueError(f'声音 {track_id} 的 RPC 专辑为 {info["album_id"]}，与指定专辑 {expected_album} 不符')
+            source, actual_seconds = _fetch_media(info, entry)
+            saved = {k: info[k] for k in ('track_id', 'album_id', 'track_name', 'duration', 'audio_path_field')}
+            if 'is_trailer' in info:
+                saved['is_trailer'] = info['is_trailer']
+            saved.update(source='mosn', filename=source.name, sha256=file_hash(source),
+                         actual_seconds=actual_seconds, source_key=key)
+            atomic_json(entry / 'audio.json', saved)
+        target = output_dir / safe_name(saved['track_name'], track_id, source.suffix)
         atomic_copy(source, target)
-        return {**result, 'path': str(target.resolve()), 'sha256': sha, 'source_key': key}
+        return {**saved, 'path': str(target.resolve()), 'status': 'skipped' if cached else 'downloaded'}
+
+
+def verified_job_audio(job: Path, track_id: str) -> dict | None:
+    saved = read_json(job / 'download_result.json', {})
+    if str(saved.get('track_id')) != track_id or not saved.get('path'):
+        return None
+    source = Path(saved['path']).expanduser()
+    if not source.is_absolute():
+        source = job / source
+    return saved if verified_file(source, saved.get('sha256')) else None
+
+
+def _csv_ids(path: Path) -> list[str]:
+    with path.open(encoding='utf-8-sig', newline='') as handle:
+        reader = csv.DictReader(handle)
+        if 'track_id' not in (reader.fieldnames or []):
+            raise ValueError('CSV 缺少 track_id 列')
+        return [str(mosn.normalize_track_id(row['track_id'])) for row in reader]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--album-id", help="通过 XQL 查询专辑音频清单")
-    source.add_argument("--csv", type=Path, help="兼容旧 CSV 或已生成的 XQL 清单")
-    parser.add_argument("--shared-dir", type=Path, help="专辑共享根目录")
-    parser.add_argument("--track-ids", nargs="+", help="只下载指定的 track_id")
-    parser.add_argument("--all", action="store_true", help="下载清单里全部音频")
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--overwrite", action="store_true", help="覆盖已有文件")
-    parser.add_argument('--cache-dir', type=Path, help='专辑共享音频缓存；同URL内容更新用--overwrite或CSV source_version')
-    parser.add_argument("--interval", type=float, default=0.5, help="请求间隔秒数，默认 0.5")
+    parser.add_argument('--track-ids', nargs='+', help='下载指定声音 ID')
+    parser.add_argument('--album-id', help='核对声音所属专辑；配合 --all 时从专辑 MOSN 接口列出声音')
+    parser.add_argument('--csv', type=Path, help='兼容旧清单的声音 ID 列')
+    parser.add_argument('--all', action='store_true', help='下载指定 CSV 或专辑清单中的全部声音')
+    parser.add_argument('--output-dir', type=Path, default=Path('audio'))
+    parser.add_argument('--shared-dir', type=Path, help='共享缓存根目录')
+    parser.add_argument('--cache-dir', type=Path, help='覆盖音频缓存目录')
+    parser.add_argument('--overwrite', action='store_true', help='重新查询并下载音频')
+    parser.add_argument('--interval', type=float, default=0.5, help='请求间隔秒数')
     args = parser.parse_args()
+    cfg = {'album_id': args.album_id, 'shared_root': args.shared_dir, 'mosn_base_url': config.MOSN_BASE_URL}
 
-    if not args.track_ids and not args.all:
-        raise SystemExit("需指定 --track-ids 或 --all")
-    if args.album_id:
-        from shared_album import album_root
-        from xql_catalog import fetch_catalog
-        cfg = {'album_id': args.album_id}
-        if args.shared_dir:
-            cfg['shared_root'] = str(args.shared_dir)
-        try:
-            root = album_root(cfg)
-            rows, _ = fetch_catalog(args.album_id, root / 'xql')
-        except (ValueError, OSError, RuntimeError) as exc:
-            raise SystemExit(str(exc)) from None
-        if args.cache_dir is None:
-            args.cache_dir = root / 'audio'
-    else:
-        rows = load_rows(args.csv)
-    if args.track_ids:
-        wanted = set(args.track_ids)
-        missing = wanted - {r["track_id"].strip() for r in rows}
-        if missing:
-            raise SystemExit("清单缺少 track_id: " + ", ".join(sorted(missing)))
-        rows = [r for r in rows if r["track_id"].strip() in wanted]
-    elif not args.all:
-        raise SystemExit("需指定 --track-ids 或 --all")
+    if not args.track_ids and (not args.all or not (args.csv or args.album_id)):
+        parser.error('请指定 --track-ids，或同时指定 --all 与 --csv/--album-id')
+    try:
+        listed = _csv_ids(args.csv) if args.csv else []
+        if args.track_ids:
+            tracks = [str(mosn.normalize_track_id(track)) for track in args.track_ids]
+            missing = set(tracks) - set(listed) if args.csv else set()
+            if missing:
+                raise ValueError('CSV 缺少声音 ID：' + ', '.join(sorted(missing)))
+        elif args.csv:
+            tracks = listed
+        else:
+            tracks = mosn.query_album_track_ids(args.album_id, 10000, cfg) or []
+        tracks = list(dict.fromkeys(tracks))
+        if not tracks:
+            raise ValueError('没有匹配的声音 ID')
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.error(str(exc))
 
-    if not rows:
-        raise SystemExit("没有匹配的音频")
-
-    print(f"准备下载 {len(rows)} 条音频 → {args.output_dir.resolve()}", file=sys.stderr)
     results = []
-    for i, row in enumerate(rows, 1):
-        res = download_one(row, args.output_dir, args.overwrite, args.cache_dir)
-        results.append(res)
-        status = res["status"]
-        print(f"[{i}/{len(rows)}] {res['track_id']} {status}", file=sys.stderr)
-        if i < len(rows) and args.interval > 0:
+    for i, track in enumerate(tracks, 1):
+        try:
+            result = download_track(str(track), args.output_dir, args.overwrite,
+                                    cfg=cfg, cache_dir=args.cache_dir)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            result = {'track_id': str(track), 'status': 'failed', 'error': str(exc)}
+        results.append(result)
+        print(f'[{i}/{len(tracks)}] {track} {result["status"]}', file=sys.stderr)
+        if i < len(tracks) and args.interval > 0:
             time.sleep(args.interval)
-
-    ok = sum(1 for r in results if r["status"] in ("downloaded", "skipped"))
-    failed = sum(1 for r in results if r["status"] == "failed")
-    print(f"\n完成：成功/跳过 {ok}，失败 {failed}", file=sys.stderr)
-    # 输出 JSON 摘要
-    import json
     print(json.dumps(results, ensure_ascii=False, indent=2))
-    return 1 if failed else 0
+    return int(any(result['status'] == 'failed' for result in results))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     raise SystemExit(main())

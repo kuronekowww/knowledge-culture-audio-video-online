@@ -12,11 +12,15 @@
 
 首次配置后，后续命令里的 python 指上一步选定的解释器，scripts 指技能下的脚本目录。运行工作区可与技能目录分开。各集沿用同一个共享缓存目录。每人单独配置凭据，发布包只含空模板。已经在制作的旧任务保留原版及其工作目录，新的团队任务采用当前版。
 
+## 获取原声
+
+`python scripts/flow.py start --track-id 声音ID` 获取单条原声和文稿。多个已确认的声音 ID 可以用 `download_audio.py --track-ids` 一次下载。把下载结果中的实际本地路径填进每条 `source_audio`，再做入口预检和选段。[原声命令与缓存](rpc-audio-source.md)
+
 ## 一批标题和倍速，一次答复
 
 默认正文 1 倍。整批可用 selection.config.speed=1.2（或 1.4），逐条用 segments[].speed 覆盖。原声选段至少 5、6、7 分钟，才分别可用 1、1.2、1.4 倍；预检会列出可用档位，最终实测的正文仍须至少 300 秒。片尾原速，字幕与分镜跟随最终音频。
 
-每条 selection.segments[] 可直接填 titles，含 episode_title、cover_title_lines（封面一行或两行）、title_line1、title_line2；也可给出简称、左/右/上方位置和一行重点色（见[封面规范](cover-generation.md)），封面标题排一至两行，整体居于中下部，1080×1920 成品的标题组中心约 y=1203px。专辑简称可留空，或用 cover_label_placement 选 left/right/top；cover_accent_line 可选要突出的一行。另有原声依据 content.evidence。本批同专辑多声音从总表取材时，顶层 catalog 指向导入好的标准总表，每条使用自己的 track_id、source_audio 和可选 user_transcript_path。跨专辑按专辑建立 selection。整集/选段必填项见[工作文件](workflow.md)。
+每条 selection.segments[] 可直接填 titles，含 episode_title、cover_title_lines（封面一行或两行）、title_line1、title_line2；也可给出简称、左/右/上方位置和一行重点色（见[封面规范](cover-generation.md)），封面标题排一至两行，整体居于中下部，1080×1920 成品的标题组中心约 y=1203px。专辑简称可留空，或用 cover_label_placement 选 left/right/top；cover_accent_line 可选要突出的一行。另有原声依据 content.evidence。每条使用自己的 `track_id`、`source_audio` 和可选的 `user_transcript_path`。如需从总表补充文稿和封面，顶层 `catalog` 指向已导入的索引。跨专辑按专辑建立 selection。整集/选段必填项见[工作文件](workflow.md)。
 
 ```sh
 python scripts/flow.py select --input selection.json --manifest batch.json
