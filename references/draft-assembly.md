@@ -33,7 +33,7 @@ config.capcut.api_base必须是用户明确配置的远程服务，可为origin�
 
 组装→保存下载→绑定字体与坐标→便携导入→对最终目录运行一次完整核验，通过后标记draft_verified。校验报告绑定唯一配置、源素材和字体哈希；剪映桌面实际播放仍需单独复核。默认不导出MP4；用户明确要求MP4时才渲染。
 
-按[声音 RPC](rpc-audio-source.md)取本集原声，按[总表](master-catalog.md)或已确认的专辑资料取视觉参考。10 分钟用 80～100 张正文图，约 7 秒切换。草稿交付名为专辑名_声音ID_视频标题，不能用随机draft_id代替业务名；创建时仅传服务真实支持的名称字段，当前无此字段的服务仍在下载后的草稿元数据写完整名并明确记录服务端差异。
+按[声音 RPC](rpc-audio-source.md)取本集原声和专辑封面。已有确认的专辑视觉参考时继续使用。10 分钟用 80～100 张正文图，约 7 秒切换。草稿交付名为专辑名_声音ID_视频标题，不能用随机draft_id代替业务名；创建时仅传服务真实支持的名称字段，当前无此字段的服务仍在下载后的草稿元数据写完整名并明确记录服务端差异。
 
 从剪映原生导出后运行 `python scripts/verify_native_export.py --job-dir /job --mp4 /export/成片.mp4`。检查当前草稿版本、成片解码和逐声道对齐，并从成片抽取联系表。执行者查看关键图与全部联系表，在JSON记录output_sha256、approved、reviewer、observation、reviewed_sheets（路径和哈希来自本次报告），用同命令加 `--review /job/native-visual-review.json`。只有真实成片和所看版本仍一致，flow才报告render_verified。
 

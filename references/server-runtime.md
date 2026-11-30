@@ -23,7 +23,7 @@ python3 "技能目录/scripts/runtime_doctor.py" --install-missing
 
 同机器、同模式、工具路径及依赖文件未变时直接复用探测收据。更换解释器、浏览器、运行库或修复安装后可加 `--refresh`。错误保留准确缺项，本次输出里查看 `errors`。
 
-首次配置业务凭据时把 `.env.example` 复制为 `.env`（保留已有文件），仅填写所需字段或用进程环境变量。按声音 ID 获取原声需能访问 MOSN。发行包不含 `.env`。维护者运行 `python3 scripts/package_team.py --output /发行目录/团队版.zip --version 本次版本号`，会刷新文件清单并核对包内每项字节。
+首次配置业务凭据时把 `.env.example` 复制为 `.env`（保留已有文件），仅填写所需字段或用进程环境变量。按声音 ID 获取原声和专辑封面需能访问 MOSN，下载封面需能访问返回地址。发行包不含 `.env`。维护者运行 `python3 scripts/package_team.py --output /发行目录/团队版.zip --version 本次版本号`，会刷新文件清单并核对包内每项字节。
 
 按路线配置 `DASHSCOPE_API_KEY`（百炼）和 `GPT_IMAGE_2_TOKEN`（生图），ASR 配置见[百炼识别](bailian-asr.md)。`XIMALAYA_XQL_SIGNATURE` 仅供手动运行历史清单工具时使用。服务地址取当前部署配置，凭据只检查是否存在。
 
@@ -39,6 +39,6 @@ config 可配置 `mosn_base_url`、`shared_root`、`asset_allowed_hosts`、`uplo
 
 组装版本由runtime_profile.json决定；本地版自动发现/复用capcut-mate与其虚拟环境，线上版读取配置远程地址。本地启动只监听127.0.0.1，结束后关闭本次启动的服务，不停止用户原有服务。配置与命令见[draft-assembly.md](draft-assembly.md)。
 
-可选总表支持 CSV、TSV 和简单值 XLSX，`media_base` 可解析封面相对路径。索引默认保存在 `KNOWLEDGE_SHARED_DIR/master-catalog.json`。详见[总表字段与用法](master-catalog.md)。
+可选总表支持 CSV、TSV 和简单值 XLSX，用于补充专辑名和文稿。索引默认保存在 `KNOWLEDGE_SHARED_DIR/master-catalog.json`。详见[总表字段与用法](master-catalog.md)。
 
 网页预检也执行Chrome/Chromium的版本命令，并在所选运行目录实际解析浏览器控制依赖；首次可以指定 `--browser /实际可执行文件`。合格路径写入共享记录。建议将固定的网页运行库放在共享目录，勿将某一集的工程或临时缓存当作永久安装。

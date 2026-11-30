@@ -120,6 +120,10 @@ def query_base_track_info(
     if type(trailer) in (bool, int) and trailer in (0, 1):
         result["is_trailer"] = bool(trailer)
 
+    cover = dto.get("albumCoverPath")
+    if isinstance(cover, str) and cover.strip():
+        result["album_cover_path"] = cover.strip()
+
     paths = dto.get("playPathDto")
     if not isinstance(paths, dict):
         return result

@@ -1,24 +1,20 @@
-"""Import optional track metadata and resolve the selected album cover."""
+"""Import optional track and album metadata."""
 import argparse
 import csv
 import io
 import json
 from pathlib import Path
 import re
-import tempfile
-from urllib.parse import urlsplit, urljoin
 import zipfile
 import xml.etree.ElementTree as ET
-import requests
 import config
-from artifacts import atomic_json, file_hash, digest, read_json, file_lock, atomic_copy
+from artifacts import atomic_json, file_hash, digest, read_json, file_lock
 
 ALIASES={
  'album_id':['album_id','albumId','专辑ID','专辑编号'],
  'album_name':['album_name','albumName','专辑名称','专辑名'],
  'track_id':['track_id','trackId','声音ID','音频ID','声音编号'],
  'track_name':['track_name','trackName','声音名称','声音名','音频名称','声音标题'],
- 'album_cover_url':['album_cover_url','album_cover_path','cover_url','cover_path','专辑封面地址','专辑封面URL','专辑封面','封面地址'],
  'transcript':['transcript','文稿','逐字稿','声音文稿']}
 
 
@@ -33,21 +29,6 @@ def identifier(value,name):
     value=str(value).strip()
     if not value.isascii() or not value.isdigit():raise ValueError(name+'必须是完整数字，不接受科学计数或小数文本')
     return value
-
-
-def media_url(raw,base):
-    value=str(raw or '').strip()
-    if not value:return None
-    parsed=urlsplit(value)
-    if parsed.scheme:
-        url=value
-    else:
-        if value.startswith('//'):raise ValueError('相对素材地址不可切换主机')
-        url=urljoin(base.rstrip('/')+'/',value.lstrip('/'))
-    p=urlsplit(url)
-    if p.scheme not in ('http','https') or not p.hostname or p.username or p.password or p.fragment:
-        raise ValueError('素材地址必须为HTTP(S)完整地址或基于统一前缀的路径')
-    return url
 
 
 def xlsx_rows(path,sheet=None):
@@ -110,20 +91,16 @@ def read_table(path,sheet=None):
 def import_table(path,output,media_base=None,sheet=None):
     path=Path(path).resolve();output=Path(output).resolve()
     base=media_base or config.AUDIO_CDN_BASE
-    if not media_url('probe',base):raise ValueError('统一素材前缀无效')
     items=[];ids=set();albums={}
     for index,row in enumerate(read_table(path,sheet),2):
         album=identifier(row['album_id'] or (items[-1]['album_id'] if items else ''),'album_id');track=identifier(row['track_id'],'track_id')
-        inherited=albums.get(album,('',None))
-        name=str(row['album_name'] or inherited[0]).strip()
+        name=str(row['album_name'] or albums.get(album,'')).strip()
         if not name:raise ValueError(f'第{index}行专辑名称为空')
         if track in ids:raise ValueError('总表声音ID重复，无法精确定位：'+track)
-        cover=media_url(row.get('album_cover_url'),base) or inherited[1]
-        signature=(name,cover)
-        if album in albums and albums[album]!=signature:raise ValueError('同专辑名称或封面地址冲突：'+album)
-        albums[album]=signature;ids.add(track)
+        if album in albums and albums[album]!=name:raise ValueError('同专辑名称冲突：'+album)
+        albums[album]=name;ids.add(track)
         item={'album_id':album,'album_name':name,'track_id':track,'track_name':str(row.get('track_name') or track).strip(),
-              'audio_url':None,'album_cover_url':cover,'transcript':str(row.get('transcript') or '').strip()}
+              'audio_url':None,'album_cover_url':None,'transcript':str(row.get('transcript') or '').strip()}
         items.append(item)
     result={'schema':'knowledge-master-catalog/v1','source_name':path.name,'source_sha256':file_hash(path),'media_base':base,'sheet':sheet,'rows':items}
     with file_lock(output.with_suffix('.lock')):
@@ -159,39 +136,6 @@ def configure(job,cfg,path,track_id):
     value={**cfg,'album_id':row['album_id'],'album_name':row['album_name'],'requested_track_id':row['track_id'],
            'master_catalog':{'path':str(Path(path).resolve()),'track_id':row['track_id'],'row_sha256':digest(row),'selected_row':row}}
     atomic_json(job/'config.json',value);return value
-
-
-def prepare_cover(job,cfg):
-    row=selected_row(job,cfg);url=row.get('album_cover_url')
-    if not url:return cfg
-    import shared_album,generate_images
-    folder=shared_album.album_root(cfg)/'catalog_media/covers';key=digest(url)
-    receipt=folder/(key+'.json')
-    with file_lock(folder/(key+'.lock')):
-        previous=read_json(receipt,{})
-        suffix=previous.get('suffix','.png')
-        if suffix not in ('.png','.jpg','.webp','.gif'):raise ValueError('封面缓存格式无效')
-        image=folder/(key+suffix)
-        if not image.is_file() or file_hash(image)!=previous.get('sha256'):
-            folder.mkdir(parents=True,exist_ok=True)
-            with requests.get(url,stream=True,timeout=(15,120),allow_redirects=False) as response:
-                if response.is_redirect:raise ValueError('专辑封面地址发生重定向，请更新总表为实际地址')
-                response.raise_for_status()
-                with tempfile.NamedTemporaryFile(dir=folder,delete=False) as stream:
-                    temporary=Path(stream.name)
-                    try:
-                        for chunk in response.iter_content(262144):
-                            if chunk:stream.write(chunk)
-                        stream.flush();generate_images.verify_image(temporary)
-                        with generate_images.Image.open(temporary) as decoded:
-                            suffix={'PNG':'.png','JPEG':'.jpg','WEBP':'.webp','GIF':'.gif'}.get(decoded.format)
-                        if not suffix:raise ValueError('封面需为PNG/JPEG/WEBP/GIF')
-                        image=folder/(key+suffix);temporary.replace(image)
-                    finally:temporary.unlink(missing_ok=True)
-            atomic_json(receipt,{'url_sha256':key,'sha256':file_hash(image),'suffix':suffix})
-        else:generate_images.verify_image(image)
-    value={**cfg,'album_visuals':{**cfg.get('album_visuals',{}),'reference_mode':'user_image','reference_image':str(image)}}
-    atomic_json(Path(job)/'config.json',value);return value
 
 
 def input_row(job,cfg):

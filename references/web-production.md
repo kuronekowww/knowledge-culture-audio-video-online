@@ -9,7 +9,7 @@ python scripts/prepare_web_video.py --job-dir /job --project-dir /work/新工程
 
 首次缺网页运行库时，按[团队运行环境](server-runtime.md)使用共享安装与锁文件。不以缓存目录或断开的.bin链接判定命令可运行。已有合格环境即使没有pip也能用。网页准备读取实际 `cut_plan.json、cut_result.json、copy.json、final_transcript.json、final_transcript.meta.json、subtitle_review_request.json、subtitle_review.json、subtitles.csv`；必须都存在，字幕核对的依据、输出、原音频均要匹配。只有老别名或缺cut_plan的旧工程不能冒充标准交接；先在新任务补真实输入/补核对，勿改名假装通过。原始用户文稿及最终音频也记入交接哈希。
 
-`config.web_assets` 提供 `cover、album_cover` 的真实文件。正式交付需有独立封面；正文包框自动生成。可填 stage_color（实际舞台纯色）与 scene_samples（正文插图路径列表），用于本集选色。没有专辑小封面可省略album_cover，须在copy.json给album_accent_hex。沿用统一布局、原品牌位图、静态唱片PNG、1秒封面和原声片尾；无整条字幕背景。只在index.html的scene-stage内、opening.js与content.js里编排本条内容，不搬入前一集示例。共用部分等图片/字体/媒体加载完成，才注册暂停的根时间线，所有媒体均有唯一ID。禁止引入第二个时钟、远端字体或CDN。内容确实完成才将对应模块的authored设true。
+`config.web_assets.cover` 提供分集封面文件。专辑小封面默认复用任务绑定的 RPC 下载图片，可用 `config.web_assets.album_cover` 指定另一张已核对的本地图片。正式交付需有独立封面；正文包框自动生成。可填 stage_color（实际舞台纯色）与 scene_samples（正文插图路径列表），用于本集选色。没有专辑小封面可省略album_cover，须在copy.json给album_accent_hex。沿用统一布局、原品牌位图、静态唱片PNG、1秒封面和原声片尾；无整条字幕背景。只在index.html的scene-stage内、opening.js与content.js里编排本条内容，不搬入前一集示例。共用部分等图片/字体/媒体加载完成，才注册暂停的根时间线，所有媒体均有唯一ID。禁止引入第二个时钟、远端字体或CDN。内容确实完成才将对应模块的authored设true。
 
 字幕由真实发布CSV编译。需要指定语义换行时在job写 `subtitle_display.json`（键为真实cue ID，值为含换行的原文）；不修改原CSV的字词与时码。按词组与停顿选断点，禁止尾行孤字、自动缩字、截断。网页测实际载入字体和文字宽度，整个多行字幕块居中。字号/字体仍来自统一布局。标题使用本机注册的江西拙楷，字幕使用本机注册的苹方简体 Medium。两种字体由机器配置按校准哈希核对，网页按 PostScript 名加载。移动工程前在接收机完成[首次配置](server-runtime.md)并重启浏览器，网页缺任一种字体时请按屏幕提示补齐。
 

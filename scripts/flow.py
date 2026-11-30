@@ -29,7 +29,7 @@ from artifacts import atomic_json, read_json, file_lock, hash_session
 
 
 TASKS = {
-    'analyze_highlights': ('agent', ['source_preflight.json', 'entry_preflight.json', 'cut_plan.json'], '先核对真实时长≥300秒、正文完整且非仅前言；excerpt记录真实回站来源，full_track可记录免钩子原因'),
+    'analyze_highlights': ('agent', ['source_preflight.json', 'album_cover.json', 'entry_preflight.json', 'cut_plan.json'], '先核对真实时长≥300秒、正文完整且非仅前言；excerpt记录真实回站来源，full_track可记录免钩子原因'),
     'cut_speed': ('agent', ['cut_review_request.json', 'cut_review_response.json'], '处理切点首尾与局部音频证据；仅疑点交用户'),
     'subtitles': ('agent', ['subtitle_review_request.json', 'subtitle_review_response.json'], '依据已校准句段或原声词级时码核对术语、人名、数字、引文和语义；仅疑点复听'),
     'storyboard': ('agent', ['cut_result.json', 'subtitles.csv', 'storyboard.json', 'copy.json', 'image_manifest.json'],

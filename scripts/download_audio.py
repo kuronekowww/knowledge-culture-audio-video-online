@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 
 import requests
 
+import album_cover
 import config
 import entry_preflight
 import mosn_album_track as mosn
@@ -103,6 +104,7 @@ def download_track(track_id: str, output_dir: Path, overwrite: bool = False,
     key, endpoint = _cache_key(track_id, settings)
     entry = _cache_entry(key, settings, cache_dir)
     expected_album = str(settings.get('album_id') or '')
+    info = None
     with file_lock(entry / 'download.lock'):
         cached = None if overwrite else _cached_audio(entry, track_id, expected_album)
         if cached:
@@ -120,7 +122,9 @@ def download_track(track_id: str, output_dir: Path, overwrite: bool = False,
             atomic_json(entry / 'audio.json', saved)
         target = output_dir / safe_name(saved['track_name'], track_id, source.suffix)
         atomic_copy(source, target)
-        return {**saved, 'path': str(target.resolve()), 'status': 'skipped' if cached else 'downloaded'}
+    cover_cfg = {**settings, 'album_id': saved['album_id']}
+    cover = album_cover.fetch(track_id, cover_cfg, info=info, refresh=overwrite)
+    return {**saved, **cover, 'path': str(target.resolve()), 'status': 'skipped' if cached else 'downloaded'}
 
 
 def verified_job_audio(job: Path, track_id: str) -> dict | None:

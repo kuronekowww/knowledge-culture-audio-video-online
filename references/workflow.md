@@ -131,6 +131,6 @@ image_manifest含quality=low、独立cover_portrait（原生1024×1536，全宽�
 
 纯色包框、每集标题检查与示例字段详见[专辑视觉资产](album-visuals.md)。cover_title_lines示例：["武则天的父亲请袁天罡看相，","他为啥不敢去？"]，episode_title为同一内容的完整单行；这是布局示例，不是当前专辑默认标题。
 
-原声按每条声音 ID [查询并下载](rpc-audio-source.md)。如使用总表提供文稿或专辑封面，保留相应的 `master_catalog` 行快照与 `album_visuals` 参考。[总表字段与用法](master-catalog.md)
+原声和专辑封面按每条声音 ID [查询并下载](rpc-audio-source.md)。如使用总表补充专辑名或文稿，保留 `master_catalog` 行快照。已有专辑视觉参考用 `album_visuals` 保留。[总表字段与用法](master-catalog.md)
 
 纯图片路线的 10 分钟正文按 80～100 张图、约 7 秒一镜规划，其他时长同比例。草稿名为“专辑名_声音ID_视频标题”。

@@ -1,6 +1,6 @@
 {
   "skill": "knowledge-culture-audio-video-online",
-  "version": "2026.11.30-mosn",
+  "version": "2026.11.30-mosn-cover",
   "spec_version": 17,
   "deployment_variant": "local",
   "layout_profile": {
@@ -24,8 +24,8 @@
     },
     {
       "path": "SKILL.md",
-      "sha256": "9df5977a8cd5daf23cbdb484f3adcb8f2d26268bfe286e5e7cc2b053569bb070",
-      "bytes": 8808
+      "sha256": "ac136b54364e46a7ae8cdaab162420fedd82253c692dd7795d986be19e56cb2c",
+      "bytes": 8823
     },
     {
       "path": "agents/openai.yaml",
@@ -229,8 +229,8 @@
     },
     {
       "path": "assets/master-catalog-template.csv",
-      "sha256": "a36bd8b567cdeb9fc49664b05367a210f98da727d55214b29062e30aa9d2d7e7",
-      "bytes": 73
+      "sha256": "88e169abdf3bb2d759c101e26f1606831492a7af0a59a5d3acbe50217b399625",
+      "bytes": 54
     },
     {
       "path": "assets/playback-still.png",
@@ -319,13 +319,13 @@
     },
     {
       "path": "references/draft-assembly.md",
-      "sha256": "45b3397671eac2c4839e0e0b1758ac87aa3cbe82920f27d96eb5a5b375c6413c",
-      "bytes": 7405
+      "sha256": "a9b995093b98b0390203d1fc8540f99d25517af9d0d68139fa438ad86004b3d7",
+      "bytes": 7396
     },
     {
       "path": "references/entry-and-delivery.md",
-      "sha256": "be62364c3330483a8a27bf660d59431d93b4e363150f06f0b06e3ba4a8b5a660",
-      "bytes": 5154
+      "sha256": "34294c89c225e890183e6aee452ad6d18bb6527383fda7c06f0b60444a5b4e6d",
+      "bytes": 5178
     },
     {
       "path": "references/growth-review-rules.md",
@@ -344,13 +344,13 @@
     },
     {
       "path": "references/master-catalog.md",
-      "sha256": "07b9affc35253fdc18c11cedd5caafd04ff2a2c7216b11b70182bf9b8136a7da",
-      "bytes": 3935
+      "sha256": "f56b4ded8101d97889ed1ac695d3baf49d8f84dfced82bb00b3ad5d9ead324fa",
+      "bytes": 3724
     },
     {
       "path": "references/online-troubleshooting.md",
-      "sha256": "5b3bde9c83a46ee505b6c1fa0ed6c88d7cc0932ffb45968239928ab2fa514ce5",
-      "bytes": 3155
+      "sha256": "68b02b05de9cc4a66422b4c149e0ac2e8f9ba3e7e2e3b931a4bbf7cf37021125",
+      "bytes": 3278
     },
     {
       "path": "references/openfilm-output.md",
@@ -399,13 +399,13 @@
     },
     {
       "path": "references/rpc-audio-source.md",
-      "sha256": "9631fcec535ba6f1bfdf312096a215c46d63027f16ae5ee291cb44fcf350983d",
-      "bytes": 1709
+      "sha256": "246ab6c07567adae0f6e7231dfe9eaf7192a85c83cdf96a855c8435958827858",
+      "bytes": 2413
     },
     {
       "path": "references/server-runtime.md",
-      "sha256": "d2558d636a5364633b4e1b78fee679a7d8ecc5030d367693e4fea07cfbb89bd8",
-      "bytes": 6271
+      "sha256": "0c5fd637a70371441be42feeb74490b6128a6d6781f58df1a628453a79bd87df",
+      "bytes": 6315
     },
     {
       "path": "references/storyboard-prompts.md",
@@ -419,8 +419,8 @@
     },
     {
       "path": "references/team-quickstart.md",
-      "sha256": "db03eb06db8620e9d8684390b6b9625669a30840b60bbeb55de5bdb3c22295bb",
-      "bytes": 6460
+      "sha256": "e80d0a11a1870760b4e8194d11ff4e8c13241119e059df63c749b35bcea88572",
+      "bytes": 6526
     },
     {
       "path": "references/team-visuals.md",
@@ -434,13 +434,13 @@
     },
     {
       "path": "references/web-production.md",
-      "sha256": "16b3f70966c0f02ea2a5c075baeefd0ab255e2e4d2fa2115440689e018c896c1",
-      "bytes": 7325
+      "sha256": "2898b1e67463c8540ae37ac651ae695fe3108dfd83b1549430ca80a74aa812e3",
+      "bytes": 7454
     },
     {
       "path": "references/workflow.md",
-      "sha256": "69e41302ee1c0193648918e0c372015f536e4c6c8aacacbb89e723dab64606d3",
-      "bytes": 9493
+      "sha256": "e8eb2069a921354dd4ae05109dccac76682322e3507a3ad3584d236d64218f6c",
+      "bytes": 9523
     },
     {
       "path": "references/xql-audio-source.md",
@@ -461,6 +461,11 @@
       "path": "runtime_profile.json",
       "sha256": "fe862c3f3f0c16ca860ec958148a82dce95437ba31a24c4c7ecdcc2ef3f66bc8",
       "bytes": 125
+    },
+    {
+      "path": "scripts/album_cover.py",
+      "sha256": "8b9d087b1bc0ea4975602b184b3db1d05cf77db6b8a8738d29d24c7130ac549f",
+      "bytes": 4987
     },
     {
       "path": "scripts/album_visuals.py",
@@ -594,8 +599,8 @@
     },
     {
       "path": "scripts/download_audio.py",
-      "sha256": "30ccefab53b50eeeba49492927842216e6789b320e7e3e492b2537edf21d073e",
-      "bytes": 8877
+      "sha256": "2dfa687980223d742f085dcf829dac22e2a2d3615121e78d570a486ee11a4d33",
+      "bytes": 9058
     },
     {
       "path": "scripts/draft_naming.py",
@@ -614,8 +619,8 @@
     },
     {
       "path": "scripts/flow.py",
-      "sha256": "fe8d516438c64175480b4caeb01ad41c8569ab36a95971254d106b4385414929",
-      "bytes": 31429
+      "sha256": "d0a142fd80875c163885c48bc68a09b8016aed27770b741262209186c0c71885",
+      "bytes": 31449
     },
     {
       "path": "scripts/font_probe.mjs",
@@ -679,13 +684,13 @@
     },
     {
       "path": "scripts/master_catalog.py",
-      "sha256": "cb7d40d108aceb9776a0db69f843ae04c2999a7714a989a5d83cb858db5987da",
-      "bytes": 12009
+      "sha256": "264d481433e9ba17bd2f56521e294340977bdfdbee3400e609c589f709f6a860",
+      "bytes": 8906
     },
     {
       "path": "scripts/mosn_album_track.py",
-      "sha256": "c2680917b0ca1afe9350831a83fda261b2d62df94715cd59bcf822036d4a0acf",
-      "bytes": 11252
+      "sha256": "5a9b696690d5b739d755656e000062b4a11d185232eadab0df3f1d0c78cbc2d3",
+      "bytes": 11391
     },
     {
       "path": "scripts/openfilm_backend.py",
@@ -774,8 +779,8 @@
     },
     {
       "path": "scripts/shared_album.py",
-      "sha256": "8e9fe32d85f05d434906f3f78732dadf892d1cf00878e9a857425045b7f46382",
-      "bytes": 10084
+      "sha256": "b046175f54c00b2e4d5f41da5d4921d7c757acc70e447771f8b555297592ff3e",
+      "bytes": 10045
     },
     {
       "path": "scripts/skill_env.py",
@@ -884,8 +889,8 @@
     },
     {
       "path": "scripts/web_template.py",
-      "sha256": "b1c981e993e98e997dbe42890c7a5620b8df2dd3dda1f89634e907724c604ae4",
-      "bytes": 11089
+      "sha256": "d7fc8a58f9cda66665f2c29ba8921e8a28dca96deca0f3d19621456ae93b212f",
+      "bytes": 11512
     },
     {
       "path": "scripts/workflow_checks.py",
@@ -953,6 +958,11 @@
       "bytes": 3473
     },
     {
+      "path": "tests/test_rpc_album_cover.py",
+      "sha256": "f162eddd82ef715482dfe428278bd36ff81ea87c5c7c14701d9daf6f8c8ad1a3",
+      "bytes": 6679
+    },
+    {
       "path": "tests/test_rpc_audio_source.py",
       "sha256": "7865cae0d72972f0d43b09c98a4f33255202afd14f8a8d2f991d2498413e99fb",
       "bytes": 6563
@@ -989,8 +999,8 @@
     },
     {
       "path": "tests/test_timed_document_input.py",
-      "sha256": "718786ef3ef6bf6b9bec72407ecbd1a79f6c59e5ce9539fb8c111351a97dac3e",
-      "bytes": 2970
+      "sha256": "4211fc78611133588be6423e7a4692a966470fad1d4da24c0ddcd79500348367",
+      "bytes": 3077
     },
     {
       "path": "tests/test_video_production.py",

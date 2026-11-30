@@ -34,6 +34,13 @@ def compile_project(job, project, cfg, runtime):
         return records[name]['path']
     voice=asset('voice',subtitle_review.audio_path(job))
     configured=dict(cfg.get('web_assets',{}))
+    if not configured.get('album_cover'):
+        reference_settings = cfg.get('album_visuals', {})
+        reference = reference_settings.get('reference_image')
+        if reference and reference_settings.get('reference_mode') != 'style_only':
+            reference = (job / Path(reference).expanduser()).resolve()
+            if reference.is_file():
+                configured['album_cover'] = str(reference)
     if cfg.get('cover_policy_version') == 2:
         from cover_policy import validate_web_cover
         generated = job/'images/generated/cover_portrait.png'
@@ -45,7 +52,8 @@ def compile_project(job, project, cfg, runtime):
     for key in ('cover','album_cover'):
         if configured.get(key): visual[key]=asset(key,configured[key])
         elif key!='album_cover': missing.append(key)
-    if 'album_cover' not in visual: warnings.append('没有专辑小封面，保留专辑名和来源标识')
+    album_cover = project / visual['album_cover'] if 'album_cover' in visual else None
+    if album_cover is None: warnings.append('没有专辑小封面，保留专辑名和来源标识')
     import solid_frame
     stage_color = configured.get('stage_color',p['body_frame']['web_stage_color'])
     sources = configured.get('scene_samples', [])
@@ -85,7 +93,7 @@ def compile_project(job, project, cfg, runtime):
         value,measurement=layout_profile.fit(value,role,p)
         style=p['texts'][role];samples[style['font']]+=value.replace('\n','')
         bounds=layout_profile.text_box(role,len(value.split('\n')),p)
-        color=style.get('color') or layout_profile.album_color(Path(job)/configured['album_cover'] if configured.get('album_cover') else None,p,copy.get('album_accent_hex'))['hex']
+        color=style.get('color') or layout_profile.album_color(album_cover,p,copy.get('album_accent_hex'))['hex']
         css.append(f'#{role}{{'+box(bounds)+f'font-family:Knowledge{style["font"].title()};font-weight:{style["weight"]};font-size:{style["font_size_px"]}px;line-height:{style["line_height"]};letter-spacing:{style["letter_spacing_px"]}px;color:{color};-webkit-text-stroke:{style["stroke_px"]}px {style["stroke_color"]};paint-order:stroke fill;text-align:{"left" if role=="album" else "center"};'+ '}')
         layer('div',role,p['first_second']['text_start_us']/1e6,body,f'data-max-width="{style["max_width_px"]}"',html.escape(value),'locked-text')
     with (job/'subtitles.csv').open(encoding='utf-8-sig',newline='') as stream: cues=list(csv.DictReader(stream))

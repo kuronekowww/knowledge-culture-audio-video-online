@@ -2,7 +2,7 @@
 
 ## 无专辑封面
 
-未提供封面不是品牌关闭指令。默认branding_enabled=true；已确认文字画风时可在album_visuals配置：
+查看 [RPC 封面获取结果](rpc-audio-source.md) 中的 `album_cover_status`。已有本地封面时可用 `album_visuals.reference_image` 指定。默认 `branding_enabled=true`，已确认文字画风时可用以下 `album_visuals` 配置。
 
 ```json
 {"reference_mode":"style_only"}

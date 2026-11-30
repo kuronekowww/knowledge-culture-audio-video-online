@@ -30,7 +30,8 @@ class TimedDocumentInputTests(unittest.TestCase):
         data=document_context.caption_document(self.job,cfg,fetch=False)
         self.assertEqual([b['text'] for b in data['blocks']],['第一句。','第二句。'])
         self.assertEqual(shared_album.selected_context(self.job,cfg)['supplied_transcript'],'用户参考文稿。')
-        self.assertEqual(shared_album.fetch(self.job,{**self.cfg,'ai_doc_path':'doc.json'}),'')
+        self.assertEqual(shared_album.fetch(self.job,{**self.cfg,'ai_doc_path':'doc.json',
+                                                          'album_visuals':{'reference_mode':'style_only'}}),'')
         self.assertIn('第一句', (self.job/'album_42_transcripts.csv').read_text())
 
     def test_wrong_sound_stops_before_remote_access(self):

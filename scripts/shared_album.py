@@ -88,10 +88,10 @@ def import_dictionary(cfg: dict, source: Path):
 
 def fetch(job: Path, cfg: dict) -> str:
     """Prefer supplied text; cache each remote track with a TTL and content hash."""
-    if cfg.get('master_catalog'):
-        import master_catalog
-        cfg.update(master_catalog.prepare_cover(job,cfg))
     track=read_json(job/'cut_plan.json',{}).get('track_id') or cfg.get('requested_track_id')
+    if track:
+        import album_cover
+        album_cover.bind(job, cfg, track)
     if (cfg.get('user_transcript_path') or cfg.get('ai_doc_path')) and track:
         if cfg.get('user_transcript_path'):
             text = document_context.supplied_reference(job,cfg)['supplied_transcript']
